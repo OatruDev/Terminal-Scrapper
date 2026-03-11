@@ -9,15 +9,18 @@ const DB_PATH = path.join(__dirname, 'data', 'historico.json');
 const TELEGRAM_TOKEN = process.env.TELEGRAM_TOKEN;
 const CHAT_ID = process.env.CHAT_ID;
 
-// Función para simular un navegador real y evitar bloqueos (CORS/Cloudflare)
-const getHeaders = () => ({
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-    'Accept-Language': 'es-ES,es;q=0.8,en-US;q=0.5,en;q=0.3',
-    'Connection': 'keep-alive'
+// Configuración de Axios con Cookies y Headers de Navegador Real
+const bot = axios.create({
+    timeout: 15000,
+    headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+        'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+        'Cache-Control': 'no-cache',
+        'Pragma': 'no-cache'
+    }
 });
 
-// Tu fórmula GEM v4.0 adaptada
 function calcularEV(preciosMKM, metodo = 'credit') {
     const lambda = metodo === 'credit' ? 
         { bulk: 0.15, mid: 0.65, chase: 0.75 } : 
@@ -32,36 +35,37 @@ function calcularEV(preciosMKM, metodo = 'credit') {
     return evTotal;
 }
 
-// Obtener EV desde Scryfall
 async function obtenerEVSeryfall(setCode) {
     try {
         const res = await axios.get(`https://api.scryfall.com/cards/search?q=set:${setCode}+is:booster`);
         const precios = res.data.data.map(c => parseFloat(c.prices.eur || 0)).filter(p => p > 0);
-        if (precios.length === 0) return 0; // Si el set no tiene precios aún
-        
+        if (precios.length === 0) return 0;
         const evSet = calcularEV(precios, 'credit');
-        // EV aproximado por caja (simplificación: EV del set ajustado por la rareza y cantidad de sobres)
         return parseFloat((evSet / (precios.length / 30)).toFixed(2)); 
     } catch (e) {
-        console.error(`[!] Error Scryfall para ${setCode}:`, e.message);
         return 0;
     }
 }
 
-// Motor de extracción de precios HTML
 function extraerPrecioHTML($, tienda) {
     let priceText = "";
     
+    // 1. Intentar por selectores conocidos
     if (tienda === 'games-island') {
-        // Intenta buscar el meta tag (más exacto) o el texto visual
-        priceText = $('meta[itemprop="price"]').attr('content') || $('.product-detail-price').text() || $('.price--content').text();
+        priceText = $('.product-detail-price').first().text() || $('.price--content').first().text();
     } else if (tienda === 'manavortex') {
-        priceText = $('.woocommerce-Price-amount bdi').first().text() || $('.price').first().text();
+        priceText = $('.woocommerce-Price-amount').first().text();
     } else if (tienda === 'lichcards') {
-        priceText = $('.price-item--sale').first().text() || $('.price-item--regular').first().text() || $('.price').first().text();
+        priceText = $('.price-item--sale').first().text() || $('.price-item--regular').first().text();
     }
 
-    // Buscamos un número con formato 115,00 o 115.00
+    // 2. Si falla, buscar cualquier texto que contenga el símbolo € y números
+    if (!priceText || priceText.trim() === "") {
+        const bodyText = $('body').text();
+        const genericMatch = bodyText.match(/(\d+[\.,]\d{2})\s*€/) || bodyText.match(/€\s*(\d+[\.,]\d{2})/);
+        if (genericMatch) priceText = genericMatch[1];
+    }
+
     const match = (priceText || "").match(/(\d+[\.,]\d{2})/);
     if (match) {
         return parseFloat(match[1].replace(',', '.'));
@@ -69,71 +73,56 @@ function extraerPrecioHTML($, tienda) {
     return 0;
 }
 
-// Scraper principal
 async function run() {
     const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
     const db = JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
     const timestamp = new Date().toISOString();
+    let cambios = false;
 
     for (const item of config) {
         try {
             console.log(`> Analizando: ${item.nombre} en ${item.tienda}...`);
             
-            // 1. Scraping de la tienda real
-            const res = await axios.get(item.url, { headers: getHeaders() });
-            const $ = cheerio.load(res.data);
+            const res = await bot.get(item.url);
+            console.log(`  [HTTP ${res.status}] Conexión establecida.`);
             
+            const $ = cheerio.load(res.data);
             let precioCaja = extraerPrecioHTML($, item.tienda);
-            let envio = 0;
 
             if (precioCaja === 0) {
-                console.error(`[X] No se pudo extraer el precio de ${item.url}. Revisa los selectores.`);
-                continue; // Saltamos este producto si falla
+                console.log(`  [!] No se detectó precio en el HTML. Posible bloqueo o cambio de diseño.`);
+                continue;
             }
 
-            // Lógica de envíos
-            if (item.tienda === 'games-island') envio = 15.00;
-            else if (item.tienda === 'manavortex') envio = 6.00;
-            else if (item.tienda === 'lichcards') envio = precioCaja >= 50 ? 0 : 8.00;
-
-            // 2. Cálculos
+            let envio = item.tienda === 'games-island' ? 15.0 : (item.tienda === 'manavortex' ? 6.0 : (precioCaja >= 50 ? 0 : 8.0));
             const precioSobre = parseFloat((precioCaja / item.sobres).toFixed(2));
             const evCaja = await obtenerEVSeryfall(item.setCode);
 
-            console.log(`  - Caja: ${precioCaja}€ | Sobre: ${precioSobre}€ | EV: ${evCaja}€`);
+            console.log(`  [OK] Precio: ${precioCaja}€ | Sobre: ${precioSobre}€ | EV: ${evCaja}€`);
 
-            // 3. Evaluar Alarma (EV adecuado y precio sobre <= 3.33)
             if (precioSobre <= 3.33 && evCaja >= precioCaja) {
-                const msj = `🚨 [ALERTA MTG]\n\nProducto: ${item.nombre}\nCaja: ${precioCaja}€\nSobre: ${precioSobre}€\nEV: ${evCaja}€\nLink: ${item.url}`;
                 if (TELEGRAM_TOKEN && CHAT_ID) {
                     await axios.post(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
-                        chat_id: CHAT_ID, text: msj
+                        chat_id: CHAT_ID,
+                        text: `🚨 [ALERTA MTG]\n\n${item.nombre}\nCaja: ${precioCaja}€\nSobre: ${precioSobre}€\nEV: ${evCaja}€\nLink: ${item.url}`
                     });
                 }
-                console.log("  [!] ¡Alarma disparada a Telegram!");
             }
 
-            // 4. Guardar en DB
-            db.push({
-                fecha: timestamp,
-                sku: item.sku,
-                nombre: item.nombre,
-                precioSobre: precioSobre,
-                precioCaja: precioCaja,
-                ev: evCaja,
-                envio: envio,
-                link: item.url
-            });
+            db.push({ fecha: timestamp, sku: item.sku, nombre: item.nombre, precioSobre, precioCaja, ev: evCaja, envio, link: item.url });
+            cambios = true;
 
         } catch (err) {
-            console.error(`[X] Error crítico procesando ${item.sku}:`, err.message);
+            console.error(`  [X] Error en ${item.sku}: ${err.message}`);
         }
     }
 
-    // Mantener solo los últimos 100 registros para no saturar el archivo
-    const dbLimpia = db.slice(-100);
-    fs.writeFileSync(DB_PATH, JSON.stringify(dbLimpia, null, 2));
-    console.log("> Scraping finalizado y DB actualizada.");
+    if (cambios) {
+        fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-100), null, 2));
+        console.log("> DB actualizada correctamente.");
+    } else {
+        console.log("> No hubo datos nuevos para guardar.");
+    }
 }
 
 run();
