@@ -52,50 +52,74 @@ async function run() {
             const waitTime = Math.floor(Math.random() * 2000) + 1500;
             await delay(waitTime);
 
-            const botAgent = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+            let precioCaja = 0;
+            let usadoBackdoorAPI = false;
             const humanAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
-            
-            // Aplicamos Googlebot a las tiendas problemáticas
-            const ua = (item.tienda === 'games-island' || item.tienda === 'magicbarcelona' || item.tienda === 'itaca') ? botAgent : humanAgent;
 
-            const response = await fetch(item.url, {
-                headers: {
-                    'User-Agent': ua,
-                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-                    'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8'
+            // 1. TÁCTICA BACKDOOR: WooCommerce REST API (Magic Barcelona)
+            if (item.tienda === 'magicbarcelona') {
+                try {
+                    const slugMatch = item.url.match(/\/product\/([^\/]+)/);
+                    if (slugMatch) {
+                        const slug = slugMatch[1].replace(/\/$/, "");
+                        const apiUrl = `https://www.magicbarcelona.net/wp-json/wc/store/products?slug=${slug}`;
+                        
+                        const apiRes = await fetch(apiUrl, { 
+                            headers: { 'User-Agent': humanAgent, 'Accept': 'application/json' } 
+                        });
+
+                        if (apiRes.ok) {
+                            const data = await apiRes.json();
+                            if (data && data.length > 0 && data[0].prices) {
+                                const rawApiPrice = data[0].prices.price;
+                                const minorUnit = data[0].prices.currency_minor_unit || 2;
+                                precioCaja = parseInt(rawApiPrice) / Math.pow(10, minorUnit);
+                                usadoBackdoorAPI = true;
+                            }
+                        }
+                    }
+                } catch (e) { console.log(`[!] Backdoor falló en ${item.sku}. Pasando a Plan B (HTML).`); }
+            }
+
+            // 2. TÁCTICA FRONTDOOR: HTML Parser (Resto de tiendas o si falló la API)
+            if (!usadoBackdoorAPI) {
+                const botAgent = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+                const ua = (item.tienda === 'games-island' || item.tienda === 'itaca') ? botAgent : humanAgent;
+
+                const response = await fetch(item.url, {
+                    headers: { 'User-Agent': ua, 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9', 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8' }
+                });
+
+                if (!response.ok) {
+                    console.log(`[!] Bloqueo HTTP ${response.status} en ${item.tienda} (${item.sku}).`);
+                    continue;
                 }
-            });
 
-            if (!response.ok) {
-                console.log(`[!] Bloqueo HTTP ${response.status} en ${item.tienda} (${item.sku}). Posible mitigación de Cloudflare.`);
-                continue;
+                const html = await response.text();
+                const $ = cheerio.load(html);
+                let rawPrice = "";
+
+                if (item.tienda === 'games-island') {
+                    rawPrice = $('meta[property="product:price:amount"]').attr('content') || 
+                               $('meta[itemprop="price"]').attr('content');
+                } else if (item.tienda === 'lichcards') {
+                    // Fix del -0.99€: Vamos directo al dato estructurado de Shopify en lugar del DOM visual
+                    rawPrice = $('meta[property="og:price:amount"]').attr('content') || 
+                               $('meta[property="product:price:amount"]').attr('content');
+                } else if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') {
+                    rawPrice = $('.woocommerce-Price-amount bdi').first().text();
+                } else if (item.tienda === 'itaca') {
+                    rawPrice = $('.price').first().text() || $('.current-price').first().text();
+                }
+
+                // Fallback general solo si todo falla
+                if (!rawPrice || rawPrice.trim() === '') {
+                    const match = $('body').text().match(/(\d+[\.,]\d{2})\s*€|€\s*(\d+[\.,]\d{2})/);
+                    if (match) rawPrice = match[1] || match[2];
+                }
+
+                precioCaja = parseFloat((rawPrice || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
             }
-
-            const html = await response.text();
-            const $ = cheerio.load(html);
-            
-            let rawPrice = "";
-            if (item.tienda === 'games-island') {
-                rawPrice = $('meta[property="product:price:amount"]').attr('content') || 
-                           $('meta[itemprop="price"]').attr('content') || 
-                           $('.product-detail-price').first().text();
-            } else if (item.tienda === 'lichcards') {
-                rawPrice = $('.price-item--sale').first().text() || $('.price-item--regular').first().text();
-            } else if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') {
-                rawPrice = $('.woocommerce-Price-amount bdi').first().text() || 
-                           $('.woocommerce-Price-amount').first().text();
-            } else if (item.tienda === 'itaca') {
-                // Ítaca suele usar .price o .current-price
-                rawPrice = $('.price').first().text() || $('.current-price').first().text();
-            }
-
-            // Fallback general de emergencia
-            if (!rawPrice || rawPrice.trim() === '') {
-                const match = $('body').text().match(/(\d+[\.,]\d{2})\s*€|€\s*(\d+[\.,]\d{2})/);
-                if (match) rawPrice = match[1] || match[2];
-            }
-
-            let precioCaja = parseFloat((rawPrice || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
 
             if (precioCaja <= 0) {
                 console.log(`[!] Precio no detectado en ${item.sku}.`);
@@ -108,27 +132,18 @@ async function run() {
             const precioAnterior = ultimosPrecios[item.sku] || precioCaja;
             const variacion = parseFloat((precioCaja - precioAnterior).toFixed(2));
 
+            // Ajuste de envíos
             let envio = 6.00;
             if (item.tienda === 'games-island') envio = 15.00;
-            if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona' || item.tienda === 'itaca') envio = 4.25;
+            if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') envio = 5.95;
+            if (item.tienda === 'itaca') envio = 4.25;
             if (item.tienda === 'lichcards' && precioCaja >= 50) envio = 0;
 
             const total = parseFloat((precioCaja + envio).toFixed(2));
 
-            db.push({ 
-                fecha: timestamp, 
-                sku: item.sku, 
-                nombre: item.nombre, 
-                precioCaja, 
-                precioSobre, 
-                variacion, 
-                ev: evCaja, 
-                envio, 
-                total, 
-                link: item.url 
-            });
+            db.push({ fecha: timestamp, sku: item.sku, nombre: item.nombre, precioCaja, precioSobre, variacion, ev: evCaja, envio, total, link: item.url });
             nuevosDatos = true;
-        } catch (err) { console.error(`[X] Error crítico en ${item.sku}: ${err.message}`); }
+        } catch (err) { console.error(`[X] Error en ${item.sku}: ${err.message}`); }
     }
     if (nuevosDatos) fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-500), null, 2));
 }
