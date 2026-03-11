@@ -1,10 +1,10 @@
 [
   {
-    "sku": "OTJ-PLAY-GI",
-    "nombre": "Outlaws of Thunder Junction Play Booster",
-    "url": "https://games-island.eu/Outlaws-of-Thunder-Junction-Play-Booster-Display-English",
+    "sku": "EOE-PLAY-GI",
+    "nombre": "Edge of Eternities Play Booster Box",
+    "url": "https://games-island.eu/Edge-of-Eternities-Play-Booster-Box-English",
     "tienda": "games-island",
-    "sobres": 36,
-    "setCode": "otj"
+    "sobres": 30,
+    "setCode": "eoe"
   }
 ]
