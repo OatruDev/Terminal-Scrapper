@@ -2,78 +2,65 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>MTG_TERMINAL_V2</title>
+    <title>TERMINAL_CMD_MTG</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
-        
         body {
-            background-color: #0a0e05;
-            color: #33ff33;
-            font-family: 'VT323', monospace;
+            background-color: #000;
+            color: #eee;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
             margin: 20px;
-            text-shadow: 0 0 5px rgba(51, 255, 51, 0.8);
-            overflow-x: hidden;
         }
 
-        /* Efecto Scanline */
-        body::before {
-            content: " ";
-            display: block;
-            position: fixed;
-            top: 0; left: 0; bottom: 0; right: 0;
-            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
-                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
-            z-index: 2;
-            background-size: 100% 4px, 3px 100%;
-            pointer-events: none;
-        }
-
-        h1 { font-size: 2.5rem; border-bottom: 2px dashed #33ff33; display: inline-block; margin-bottom: 10px; }
-        .status { margin-bottom: 20px; font-size: 1.2rem; }
+        h1 { font-size: 18px; margin-bottom: 5px; }
+        .sys-line { margin-bottom: 20px; color: #888; }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            border: 1px solid #33ff33;
-            background: rgba(0, 20, 0, 0.2);
+            margin-top: 10px;
         }
 
-        th, td {
-            border: 1px solid #33ff33;
-            padding: 8px;
+        th {
             text-align: left;
-            text-transform: uppercase;
+            border-bottom: 1px double #eee;
+            padding: 5px;
+            color: #fff;
         }
 
-        th { background-color: rgba(51, 255, 51, 0.2); }
-        tr:hover { background-color: rgba(51, 255, 51, 0.1); }
-
-        .link-btn { color: #33ff33; text-decoration: none; border: 1px solid #33ff33; padding: 2px 5px; font-size: 0.9rem; }
-        .link-btn:hover { background: #33ff33; color: #000; }
-
-        @keyframes flicker {
-            0% { opacity: 0.97; }
-            100% { opacity: 1; }
+        td {
+            padding: 4px 8px;
+            white-space: nowrap;
         }
-        body { animation: flicker 0.1s infinite; }
+
+        /* Colores de fila según precio de sobre */
+        .row-normal { color: #eee; }
+        .row-highlight { color: #00ff00 !important; font-weight: bold; }
+
+        /* Estilos de bordes ASCII dinámicos */
+        .border-dot { border-left: 1px dotted #444; }
+        .border-star { border-left: 1px solid #444; position: relative; }
+        .border-dash { border-left: 1px dashed #444; }
+
+        .link { color: inherit; text-decoration: underline; }
     </style>
 </head>
 <body>
-    <h1>> MTG_CORE_TRACKER_SYS_v2.0</h1>
-    <div class="status">> SYSTEM_STATUS: ONLINE | SOURCE: LOCAL_JSON_DB</div>
+    <h1>Microsoft Windows [Versión 10.0.19045.5131]</h1>
+    <div class="sys-line">(c) Microsoft Corporation. Todos los derechos reservados.<br><br>C:\Users\Oatru\MTG_Scraper> run report_full.exe</div>
 
-    <table id="target-table">
+    <table id="terminal-table">
         <thead>
             <tr>
-                <th>FECHA_ID</th>
-                <th>SKU_ID</th>
-                <th>PRODUCTO_DESC</th>
-                <th>PR_SOBRE</th>
-                <th>PR_CAJA</th>
+                <th>TIMESTAMP</th>
+                <th>SKU</th>
+                <th>PRODUCTO</th>
+                <th>SOBRE</th>
+                <th>CAJA</th>
                 <th>ENVIO</th>
-                <th>TOTAL_NET</th>
-                <th>EV_EST</th>
-                <th>ACCESS</th>
+                <th>EV</th>
+                <th>TOTAL</th>
+                <th>LINK</th>
             </tr>
         </thead>
         <tbody id="data-body">
@@ -87,23 +74,35 @@
             const body = document.getElementById('data-body');
             body.innerHTML = '';
 
-            data.reverse().forEach(item => {
-                const row = `<tr>
-                    <td>${new Date(item.fecha).toLocaleString()}</td>
-                    <td>${item.sku}</td>
-                    <td>${item.nombre}</td>
-                    <td>${item.precioSobre}€</td>
-                    <td>${item.precioCaja}€</td>
-                    <td>${item.envio}€</td>
-                    <td style="font-weight:bold; color:#fff;">${item.total || '--'}€</td>
-                    <td>${item.ev}€</td>
-                    <td><a class="link-btn" href="${item.link}" target="_blank">[OPEN]</a></td>
-                </tr>`;
+            // Invertimos para ver lo más reciente arriba
+            const reversedData = data.reverse();
+            
+            reversedData.forEach((item, index) => {
+                // Lógica de color: < 4€ verde fósforo, resto blanco CMD
+                const rowClass = item.precioSobre < 4 ? 'row-highlight' : 'row-normal';
+                
+                // Lógica de separador ASCII según el minuto de la fecha (para variar entre . * -)
+                const minute = new Date(item.fecha).getMinutes();
+                const borderStyles = ['border-dot', 'border-dash', 'border-star'];
+                const borderClass = borderStyles[minute % 3];
+
+                const row = `
+                    <tr class="${rowClass}">
+                        <td>${new Date(item.fecha).toLocaleString()}</td>
+                        <td class="${borderClass}">${item.sku}</td>
+                        <td class="${borderClass}">${item.nombre.substring(0, 30)}</td>
+                        <td class="${borderClass}">${item.precioSobre}€</td>
+                        <td class="${borderClass}">${item.precioCaja}€</td>
+                        <td class="${borderClass}">${item.envio}€</td>
+                        <td class="${borderClass}">${item.ev}€</td>
+                        <td class="${borderClass}">${item.total}€</td>
+                        <td class="${borderClass}"><a href="${item.link}" class="link" target="_blank">GET</a></td>
+                    </tr>
+                `;
                 body.innerHTML += row;
             });
         }
         loadData();
-        setInterval(loadData, 60000);
     </script>
 </body>
 </html>

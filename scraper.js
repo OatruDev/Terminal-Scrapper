@@ -18,11 +18,7 @@ const client = axios.create({
 function analizarTienda($, tienda) {
     let precio = 0;
     let tieneStock = false;
-    let esIngles = false;
     const html = $('body').text().toLowerCase();
-    const titulo = $('h1').text().toLowerCase();
-    
-    if (titulo.includes('english') || titulo.includes('(en)') || titulo.includes('en/')) esIngles = true;
 
     if (tienda === 'games-island') {
         precio = parseFloat($('meta[itemprop="price"]').attr('content')) || 0;
@@ -39,7 +35,7 @@ function analizarTienda($, tienda) {
         precio = parseFloat(precioRaw.replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
         tieneStock = !$('.out-of-stock').length && !html.includes('agotado');
     }
-    return { precio, tieneStock, esIngles };
+    return { precio, tieneStock };
 }
 
 async function obtenerEV(setCode, sobres) {
@@ -70,7 +66,7 @@ async function run() {
             const evCaja = await obtenerEV(item.setCode, item.sobres);
             const precioSobre = parseFloat((info.precio / item.sobres).toFixed(2));
             
-            // Lógica de envíos actualizada
+            // Envío exacto solicitado
             let envio = 6.00;
             if (item.tienda === 'games-island') envio = 15.00;
             if (item.tienda === 'manavortex') envio = 5.95;
@@ -86,7 +82,7 @@ async function run() {
                 precioCaja: info.precio,
                 ev: evCaja,
                 envio,
-                total, // Nueva columna
+                total,
                 link: item.url
             });
             nuevosDatos = true;
@@ -94,7 +90,7 @@ async function run() {
     }
 
     if (nuevosDatos) {
-        fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-150), null, 2));
+        fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-200), null, 2));
     }
 }
 run();
