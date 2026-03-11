@@ -8,5 +8,105 @@
     "ev": 18.13,
     "envio": 15,
     "link": "https://games-island.eu/Outlaws-of-Thunder-Junction-Play-Booster-Display-English"
+  },
+  {
+    "fecha": "2026-03-11T02:42:31.598Z",
+    "sku": "LEN-DRAFT-MV",
+    "nombre": "Lorwyn Eclipsed Draft (EN)",
+    "precioSobre": 2.64,
+    "precioCaja": 94.9,
+    "ev": 0,
+    "envio": 6,
+    "link": "https://manavortex.es/product/magic-the-gathering-lorwyn-eclipsed-night-draft-ingles/"
+  },
+  {
+    "fecha": "2026-03-11T02:42:31.598Z",
+    "sku": "ATB-BUNDLE-MV",
+    "nombre": "Avatar: Last Airbender Bundle (EN)",
+    "precioSobre": 6.66,
+    "precioCaja": 59.9,
+    "ev": 0,
+    "envio": 6,
+    "link": "https://manavortex.es/product/magic-the-gathering-avatar-the-last-airbender-bundle-ingles-copia/"
+  },
+  {
+    "fecha": "2026-03-11T02:42:31.598Z",
+    "sku": "LEN-PLAY-MV",
+    "nombre": "Lorwyn Eclipsed Play Booster (EN)",
+    "precioSobre": 5.33,
+    "precioCaja": 159.9,
+    "ev": 0,
+    "envio": 6,
+    "link": "https://manavortex.es/product/magic-the-gathering-lorwyn-eclipsed-play-booster-box-30-sobres-ingles/"
+  },
+  {
+    "fecha": "2026-03-11T02:42:31.598Z",
+    "sku": "ATB-PLAY-MV",
+    "nombre": "Avatar: Last Airbender Play Booster (EN)",
+    "precioSobre": 6,
+    "precioCaja": 179.9,
+    "ev": 0,
+    "envio": 6,
+    "link": "https://manavortex.es/product/magic-the-gathering-avatar-the-last-airbender-play-booster-box-30-sobres-ingles/"
+  },
+  {
+    "fecha": "2026-03-11T02:42:31.598Z",
+    "sku": "MSM-BUNDLE-MV",
+    "nombre": "Spider-Man Bundle (EN)",
+    "precioSobre": 5.54,
+    "precioCaja": 49.9,
+    "ev": 0,
+    "envio": 6,
+    "link": "https://manavortex.es/product/magic-the-gathering-marvels-spider-man-bundle-box-ingles/"
+  },
+  {
+    "fecha": "2026-03-11T02:42:31.598Z",
+    "sku": "MSM-PLAY-MV",
+    "nombre": "Spider-Man Play Booster (EN)",
+    "precioSobre": 4.33,
+    "precioCaja": 129.9,
+    "ev": 0,
+    "envio": 6,
+    "link": "https://manavortex.es/product/magic-the-gathering-marvels-spider-man-play-booster-box-30-sobres-ingles/"
+  },
+  {
+    "fecha": "2026-03-11T02:42:31.598Z",
+    "sku": "TDS-PLAY-MV",
+    "nombre": "Tarkir Dragonstorm Play Booster (EN)",
+    "precioSobre": 4.66,
+    "precioCaja": 139.9,
+    "ev": 0,
+    "envio": 6,
+    "link": "https://manavortex.es/product/magic-the-gathering-tarkir-dragonstorm-play-booster-box-30-sobres-ingles/"
+  },
+  {
+    "fecha": "2026-03-11T02:42:31.598Z",
+    "sku": "FFN-PLAY-MV",
+    "nombre": "Final Fantasy Play Booster (EN)",
+    "precioSobre": 5.8,
+    "precioCaja": 173.9,
+    "ev": 17.71,
+    "envio": 6,
+    "link": "https://manavortex.es/product/magic-the-gathering-final-fantasy-play-booster-box-30-sobres-ingles/"
+  },
+  {
+    "fecha": "2026-03-11T02:42:31.598Z",
+    "sku": "DFT-BUNDLE-MV",
+    "nombre": "Aetherdrift Bundle (EN)",
+    "precioSobre": 3.77,
+    "precioCaja": 33.9,
+    "ev": 9.91,
+    "envio": 6,
+    "link": "https://manavortex.es/product/magic-the-gathering-aetherdrift-bundle-ingles/"
+  },
+  {
+    "fecha": "2026-03-11T02:42:31.598Z",
+    "sku": "LTR-SET-MV",
+    "nombre": "Lord of the Rings Set Booster (EN)",
+    "precioSobre": 6.93,
+    "precioCaja": 207.9,
+    "ev": 26.04,
+    "envio": 6,
+    "link": "https://manavortex.es/product/mtg-el-senor-de-los-anillos-relatos-de-la-tierra-media-set-booster-box-ingles/"
   }
 ]
