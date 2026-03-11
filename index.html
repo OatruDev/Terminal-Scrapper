@@ -19,15 +19,15 @@
     </style>
 </head>
 <body>
-    <div>C:\SCANNERS\MTG> exec report_v5.exe --track-variance --us-oracle</div>
+    <div>C:\\SCANNERS\\MTG> exec report_v6.exe --track-variance --us-oracle</div>
     <table id="terminal">
         <thead>
             <tr>
                 <th>TIMESTAMP</th>
                 <th>SKU</th>
                 <th>PRODUCTO</th>
-                <th>SOBRE</th>
                 <th>CAJA</th>
+                <th>SOBRE</th>
                 <th>VAR.</th>
                 <th>ENVIO</th>
                 <th>EV_EU</th>
@@ -74,8 +74,8 @@
                     <td>${new Date(item.fecha).toLocaleString()}</td>
                     <td>${item.sku}</td>
                     <td>${item.nombre}</td>
-                    <td>${item.precioSobre}€</td>
                     <td><span class="precio-caja" style="${cajaStyle}">${item.precioCaja}€</span></td>
+                    <td>${item.precioSobre}€</td>
                     <td class="${varClass}">${varStr}</td>
                     <td>${item.envio}€</td>
                     <td>${item.ev}€</td>

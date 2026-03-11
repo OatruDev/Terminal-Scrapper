@@ -5,7 +5,6 @@ const path = require('path');
 const CONFIG_PATH = path.join(__dirname, 'data', 'config.json');
 const DB_PATH = path.join(__dirname, 'data', 'historico.json');
 
-// Función para pausar la ejecución (simular comportamiento humano)
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 function aplicarGEM(precioUsd) {
@@ -50,29 +49,31 @@ async function run() {
 
     for (const item of config) {
         try {
-            // Retardo aleatorio de 1.5 a 3.5 segundos para no alertar a Cloudflare
             const waitTime = Math.floor(Math.random() * 2000) + 1500;
             await delay(waitTime);
 
-            // Fetch nativo simulando un navegador Chrome moderno
+            // Disfraz de Googlebot para evadir bloqueos severos
+            const botAgent = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+            const humanAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
+            
+            const ua = (item.tienda === 'games-island' || item.tienda === 'magicbarcelona') ? botAgent : humanAgent;
+
             const response = await fetch(item.url, {
                 headers: {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+                    'User-Agent': ua,
                     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-                    'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
-                    'Upgrade-Insecure-Requests': '1'
+                    'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8'
                 }
             });
 
             if (!response.ok) {
-                console.log(`[!] Bloqueo HTTP ${response.status} en ${item.tienda} (${item.sku}).`);
+                console.log(`[!] Bloqueo HTTP ${response.status} en ${item.tienda} (${item.sku}). Intentando evadir...`);
                 continue;
             }
 
             const html = await response.text();
             const $ = cheerio.load(html);
             
-            // EXTRACCIÓN ROBUSTA DE PRECIOS
             let rawPrice = "";
             if (item.tienda === 'games-island') {
                 rawPrice = $('meta[property="product:price:amount"]').attr('content') || 
@@ -116,8 +117,8 @@ async function run() {
                 fecha: timestamp, 
                 sku: item.sku, 
                 nombre: item.nombre, 
-                precioSobre, 
                 precioCaja, 
+                precioSobre, 
                 variacion, 
                 ev: evCaja, 
                 envio, 
