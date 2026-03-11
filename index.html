@@ -2,71 +2,108 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MTG_SYS_TERMINAL</title>
+    <title>MTG_TERMINAL_V2</title>
     <style>
-        body { background-color: #000; color: #0f0; font-family: 'Courier New', monospace; padding: 20px; font-size: 14px; }
-        h1 { border-bottom: 2px dashed #0f0; display: inline-block; padding-bottom: 5px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { border: 1px solid #0f0; padding: 8px; text-align: left; }
-        th { background-color: #002200; }
-        a { color: #0f0; text-decoration: none; }
-        a:hover { background-color: #0f0; color: #000; }
-        .alert { background-color: #330000; color: #f00; font-weight: bold; }
+        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+        
+        body {
+            background-color: #0a0e05;
+            color: #33ff33;
+            font-family: 'VT323', monospace;
+            margin: 20px;
+            text-shadow: 0 0 5px rgba(51, 255, 51, 0.8);
+            overflow-x: hidden;
+        }
+
+        /* Efecto Scanline */
+        body::before {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 4px, 3px 100%;
+            pointer-events: none;
+        }
+
+        h1 { font-size: 2.5rem; border-bottom: 2px dashed #33ff33; display: inline-block; margin-bottom: 10px; }
+        .status { margin-bottom: 20px; font-size: 1.2rem; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #33ff33;
+            background: rgba(0, 20, 0, 0.2);
+        }
+
+        th, td {
+            border: 1px solid #33ff33;
+            padding: 8px;
+            text-align: left;
+            text-transform: uppercase;
+        }
+
+        th { background-color: rgba(51, 255, 51, 0.2); }
+        tr:hover { background-color: rgba(51, 255, 51, 0.1); }
+
+        .link-btn { color: #33ff33; text-decoration: none; border: 1px solid #33ff33; padding: 2px 5px; font-size: 0.9rem; }
+        .link-btn:hover { background: #33ff33; color: #000; }
+
+        @keyframes flicker {
+            0% { opacity: 0.97; }
+            100% { opacity: 1; }
+        }
+        body { animation: flicker 0.1s infinite; }
     </style>
 </head>
 <body>
-    <h1>> MTG_SEALED_TRACKER_SYS_v1</h1>
-    <p>> ESTADO: CONECTADO | LEYENDO DB LOCAL...</p>
+    <h1>> MTG_CORE_TRACKER_SYS_v2.0</h1>
+    <div class="status">> SYSTEM_STATUS: ONLINE | SOURCE: LOCAL_JSON_DB</div>
 
-    <table>
+    <table id="target-table">
         <thead>
             <tr>
-                <th>FECHA</th>
-                <th>SKU</th>
-                <th>PRODUCTO</th>
+                <th>FECHA_ID</th>
+                <th>SKU_ID</th>
+                <th>PRODUCTO_DESC</th>
                 <th>PR_SOBRE</th>
                 <th>PR_CAJA</th>
-                <th>EV_CAJA</th>
                 <th>ENVIO</th>
-                <th>LINK</th>
+                <th>TOTAL_NET</th>
+                <th>EV_EST</th>
+                <th>ACCESS</th>
             </tr>
         </thead>
         <tbody id="data-body">
-            <tr><td colspan="8">> CARGANDO DATOS...</td></tr>
-        </tbody>
+            </tbody>
     </table>
 
     <script>
-        async function cargarDatos() {
-            try {
-                // Añadimos un timestamp a la URL para evitar que el navegador guarde la caché
-                const res = await fetch(`data/historico.json?t=${new Date().getTime()}`);
-                const data = await res.json();
-                const tbody = document.getElementById('data-body');
-                tbody.innerHTML = '';
+        async function loadData() {
+            const r = await fetch('data/historico.json?t=' + Date.now());
+            const data = await r.json();
+            const body = document.getElementById('data-body');
+            body.innerHTML = '';
 
-                // Mostramos los datos del más nuevo al más antiguo
-                data.reverse().forEach(row => {
-                    const isAlert = (row.precioSobre <= 3.33 && row.ev >= row.precioCaja);
-                    tbody.innerHTML += `
-                        <tr class="${isAlert ? 'alert' : ''}">
-                            <td>${new Date(row.fecha).toLocaleString()}</td>
-                            <td>${row.sku}</td>
-                            <td>${row.nombre}</td>
-                            <td>${row.precioSobre}€</td>
-                            <td>${row.precioCaja}€</td>
-                            <td>${row.ev}€</td>
-                            <td>${row.envio}€</td>
-                            <td><a href="${row.link}" target="_blank">[OPEN]</a></td>
-                        </tr>
-                    `;
-                });
-            } catch (err) {
-                document.getElementById('data-body').innerHTML = `<tr><td colspan="8" style="color:red;">> ERROR_DE_CONEXION_CON_DB</td></tr>`;
-            }
+            data.reverse().forEach(item => {
+                const row = `<tr>
+                    <td>${new Date(item.fecha).toLocaleString()}</td>
+                    <td>${item.sku}</td>
+                    <td>${item.nombre}</td>
+                    <td>${item.precioSobre}€</td>
+                    <td>${item.precioCaja}€</td>
+                    <td>${item.envio}€</td>
+                    <td style="font-weight:bold; color:#fff;">${item.total || '--'}€</td>
+                    <td>${item.ev}€</td>
+                    <td><a class="link-btn" href="${item.link}" target="_blank">[OPEN]</a></td>
+                </tr>`;
+                body.innerHTML += row;
+            });
         }
-        cargarDatos();
+        loadData();
+        setInterval(loadData, 60000);
     </script>
 </body>
 </html>
