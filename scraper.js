@@ -32,7 +32,6 @@ async function obtenerEV_DawnglareEU(setCode, numEquivSobres) {
         
         return parseFloat((evCajaUsd * 0.80).toFixed(2));
     } catch (e) {
-        console.error(`[!] Error EV ${setCode}: ${e.message}`);
         return 0;
     }
 }
@@ -51,8 +50,18 @@ async function run() {
             const response = await client.get(item.url);
             const $ = cheerio.load(response.data);
             
-            const precioRaw = $('.woocommerce-Price-amount').first().text() || $('meta[itemprop="price"]').attr('content');
-            const precioCaja = parseFloat((precioRaw || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
+            // Lógica unificada para extraer precios (ManaVortex y MagicBarcelona usan las mismas clases de WooCommerce)
+            let precioCaja = 0;
+            if (item.tienda === 'games-island') {
+                precioCaja = parseFloat($('meta[itemprop="price"]').attr('content')) || 0;
+            } else if (item.tienda === 'lichcards') {
+                const precioRaw = $('.price-item--sale').first().text() || $('.price-item--regular').first().text();
+                precioCaja = parseFloat(precioRaw.replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
+            } else if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') {
+                const precioRaw = $('.woocommerce-Price-amount').first().text() || $('meta[itemprop="price"]').attr('content');
+                precioCaja = parseFloat((precioRaw || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
+            }
+
             if (precioCaja <= 0) continue;
 
             const precioSobre = parseFloat((precioCaja / item.sobres).toFixed(2));
@@ -61,7 +70,12 @@ async function run() {
             const precioAnterior = ultimosPrecios[item.sku] || precioCaja;
             const variacion = parseFloat((precioCaja - precioAnterior).toFixed(2));
 
-            let envio = item.tienda === 'manavortex' ? 5.95 : (item.tienda === 'games-island' ? 15.00 : 6.00);
+            // Lógica de envíos actualizada con la nueva tienda
+            let envio = 6.00;
+            if (item.tienda === 'games-island') envio = 15.00;
+            if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') envio = 5.95;
+            if (item.tienda === 'lichcards' && precioCaja >= 50) envio = 0;
+
             const total = parseFloat((precioCaja + envio).toFixed(2));
 
             db.push({ 
@@ -79,6 +93,7 @@ async function run() {
             nuevosDatos = true;
         } catch (err) { console.error(`[X] Error ${item.sku}`); }
     }
-    if (nuevosDatos) fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-200), null, 2));
+    // Aumentamos el límite de guardado a 500 para acomodar más productos por tirada
+    if (nuevosDatos) fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-500), null, 2));
 }
 run();
