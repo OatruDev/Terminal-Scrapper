@@ -2,20 +2,20 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>CMD_MTG_REPORT</title>
+    <title>CMD_MTG_TERMINAL</title>
     <style>
         body { background-color: #000; color: #ffffff; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; margin: 20px; }
         table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-        th { text-align: left; border-bottom: 1px solid #fff; padding: 8px; color: #aaa; }
-        td { padding: 4px 8px; border-left: 1px solid #333; }
+        th { text-align: left; border-bottom: 1px solid #fff; padding: 8px; color: #aaa; text-transform: uppercase; }
+        td { padding: 4px 8px; border-left: 1px solid #222; }
         .highlight { color: #00ff41 !important; } /* Verde Fósforo */
-        .separator { background-color: #222; color: #555; font-weight: bold; text-align: center; padding: 2px; border: none; }
-        a { color: inherit; text-decoration: none; border: 1px solid #444; padding: 0 4px; }
+        .separator { background-color: #111; color: #444; font-size: 10px; text-align: center; padding: 5px; border: none; }
+        a { color: inherit; text-decoration: none; border: 1px solid #333; padding: 0 4px; }
         a:hover { background: #fff; color: #000; }
     </style>
 </head>
 <body>
-    <div>C:\SCANNERS\MTG> exec report_v3.exe</div>
+    <div>C:\SCANNERS\MTG> exec report_v4.exe --deep-ev</div>
     <table id="terminal">
         <thead>
             <tr>
@@ -25,7 +25,7 @@
                 <th>SOBRE</th>
                 <th>CAJA</th>
                 <th>ENVIO</th>
-                <th>EV_EST</th>
+                <th>EV</th>
                 <th>TOTAL</th>
                 <th>LINK</th>
             </tr>
@@ -40,13 +40,13 @@
             const body = document.getElementById('data-body');
             body.innerHTML = '';
 
-            let lastTimestamp = "";
+            let lastBatch = "";
             data.reverse().forEach(item => {
-                // Separación visual entre pulls
-                if (lastTimestamp && lastTimestamp !== item.fecha) {
-                    body.innerHTML += `<tr><td colspan="9" class="separator">============================= NEW_PULL_SEQUENCE =============================</td></tr>`;
+                // Separador visual entre tanda y tanda
+                if (lastBatch && lastBatch !== item.fecha) {
+                    body.innerHTML += `<tr><td colspan="9" class="separator">------------------- SECCIÓN ANTERIOR -------------------</td></tr>`;
                 }
-                lastTimestamp = item.fecha;
+                lastBatch = item.fecha;
 
                 const isChollo = item.precioSobre < 4;
                 const rowClass = isChollo ? 'highlight' : '';
@@ -58,8 +58,8 @@
                     <td>${item.precioSobre}€</td>
                     <td>${item.precioCaja}€</td>
                     <td>${item.envio}€</td>
-                    <td>${item.ev}€</td>
-                    <td style="text-decoration: underline;">${item.total}€</td>
+                    <td style="font-weight:bold;">${item.ev}€</td>
+                    <td>${item.total}€</td>
                     <td><a href="${item.link}" target="_blank">OPEN</a></td>
                 </tr>`;
             });

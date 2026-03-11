@@ -5,30 +5,39 @@ const path = require('path');
 
 const CONFIG_PATH = path.join(__dirname, 'data', 'config.json');
 const DB_PATH = path.join(__dirname, 'data', 'historico.json');
-const TELEGRAM_TOKEN = process.env.TELEGRAM_TOKEN;
-const CHAT_ID = process.env.CHAT_ID;
 
 const client = axios.create({ timeout: 30000, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36' } });
 
-// FÓRMULA GEM v4.0: Protege el EV de cartas burbuja o bulk inútil
-function calcularGEMv4(precios) {
-    let evTotal = 0;
-    precios.forEach(p => {
-        if (p < 1.00) evTotal += 0.15; // Bulk
-        else if (p < 10.00) evTotal += (p * 0.65); // Mid-tier
-        else evTotal += (p * 0.75); // Chase cards
-    });
-    return evTotal;
+// GEM v4.0: Peso real de venta/crédito
+function aplicarGEM(precio) {
+    if (!precio || precio <= 0) return 0.10; // Valor bulk mínimo
+    if (precio < 1.00) return 0.15;
+    if (precio < 10.00) return precio * 0.65;
+    return precio * 0.75;
 }
 
-async function obtenerEV(setCode, numSobres) {
+async function obtenerEV(setCode, numEquivSobres) {
     try {
-        const res = await axios.get(`https://api.scryfall.com/cards/search?q=set:${setCode}+is:booster`);
-        const precios = res.data.data.map(c => parseFloat(c.prices.eur || 0)).filter(p => p > 0);
-        if (precios.length === 0) return 0;
-        const evPorSobre = calcularGEMv4(precios) / (precios.length / 15); // Normalizado a 15 cartas
-        return parseFloat((evPorSobre * numSobres).toFixed(2));
-    } catch (e) { return 0; }
+        // Query más robusta para sets especiales: Raras y Míticas no promocionales
+        const url = `https://api.scryfall.com/cards/search?q=set:${setCode}+(rarity:r+OR+rarity:m)+-is:promo+-is:extra`;
+        const res = await axios.get(url);
+        const cards = res.data.data;
+
+        const rares = cards.filter(c => c.rarity === 'rare').map(c => parseFloat(c.prices.eur || 0));
+        const mythics = cards.filter(c => c.rarity === 'mythic').map(c => parseFloat(c.prices.eur || 0));
+
+        const avgRare = rares.length > 0 ? rares.reduce((a, b) => a + aplicarGEM(b), 0) / rares.length : 0;
+        const avgMythic = mythics.length > 0 ? mythics.reduce((a, b) => a + aplicarGEM(b), 0) / mythics.length : 0;
+
+        // Probabilidad estándar: 1 raras/míticas por sobre (7/8 Rare, 1/8 Mythic)
+        const evSlotRaro = (avgRare * 0.875) + (avgMythic * 0.125);
+        
+        // EV Total = EV del slot de valor x número de sobres equivalentes
+        return parseFloat((evSlotRaro * numEquivSobres).toFixed(2));
+    } catch (e) {
+        console.error(`[!] Error EV ${setCode}: ${e.message}`);
+        return 0;
+    }
 }
 
 async function run() {
@@ -42,26 +51,28 @@ async function run() {
             const response = await client.get(item.url);
             const $ = cheerio.load(response.data);
             
-            // Extracción de precio
             const precioRaw = $('.woocommerce-Price-amount').first().text() || $('meta[itemprop="price"]').attr('content');
             const precioCaja = parseFloat((precioRaw || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
             if (precioCaja <= 0) continue;
 
-            // LÓGICA DE DIVISOR: Draft Night (12+5) vs Normal
+            // LÓGICA DE DIVISOR Y EQUIVALENCIA
             let divisor = item.sobres;
+            let equivEV = item.sobres;
+
             if (item.nombre.toLowerCase().includes('draft night')) {
-                divisor = 17; // 12 Play + 1 Collector (que vale por 5)
+                divisor = 17; // 12 Play + 5 (Collector)
+                equivEV = 17;
             }
 
             const precioSobre = parseFloat((precioCaja / divisor).toFixed(2));
-            const evCaja = await obtenerEV(item.setCode, item.sobres);
+            const evCaja = await obtenerEV(item.setCode, equivEV);
             
             let envio = item.tienda === 'manavortex' ? 5.95 : (item.tienda === 'games-island' ? 15.00 : 6.00);
             const total = parseFloat((precioCaja + envio).toFixed(2));
 
             db.push({ fecha: timestamp, sku: item.sku, nombre: item.nombre, precioSobre, precioCaja, ev: evCaja, envio, total, link: item.url });
             nuevosDatos = true;
-        } catch (err) { console.error(`Error en ${item.sku}`); }
+        } catch (err) { console.error(`[X] Error ${item.sku}`); }
     }
     if (nuevosDatos) fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-200), null, 2));
 }
