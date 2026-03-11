@@ -11,8 +11,8 @@
         .highlight { color: #00ff41 !important; } 
         .separator { background-color: #111; color: #444; font-size: 10px; text-align: center; padding: 5px; border: none; }
         .precio-caja { display: inline-block; }
-        .var-positiva { color: #ff4444; } /* Subió de precio */
-        .var-negativa { color: #00ff41; } /* Bajó de precio */
+        .var-positiva { color: #ff4444; } 
+        .var-negativa { color: #00ff41; } 
         .var-neutra { color: #555; }
         a { color: inherit; text-decoration: none; border: 1px solid #333; padding: 0 4px; }
         a:hover { background: #fff; color: #000; }
@@ -55,7 +55,6 @@
                 const isChollo = item.precioSobre < 4;
                 const rowClass = isChollo ? 'highlight' : '';
 
-                // Lógica de variación
                 let varStr = "-";
                 let varClass = "var-neutra";
                 let cajaStyle = "";
@@ -79,7 +78,7 @@
                     <td><span class="precio-caja" style="${cajaStyle}">${item.precioCaja}€</span></td>
                     <td class="${varClass}">${varStr}</td>
                     <td>${item.envio}€</td>
-                    <td style="font-weight:bold;">${item.ev}€</td>
+                    <td>${item.ev}€</td>
                     <td>${item.total}€</td>
                     <td><a href="${item.link}" target="_blank">OPEN</a></td>
                 </tr>`;

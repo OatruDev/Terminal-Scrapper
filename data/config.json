@@ -1,11 +1,11 @@
 [
   {
     "sku": "LEN-DRAFT-MV",
-    "nombre": "Lorwyn Eclipsed Draft (EN)",
+    "nombre": "Lorwyn Eclipsed Draft Night (EN)",
     "url": "https://manavortex.es/product/magic-the-gathering-lorwyn-eclipsed-night-draft-ingles/",
     "tienda": "manavortex",
-    "sobres": 36,
-    "setCode": "len"
+    "sobres": 17,
+    "setCode": "ecl"
   },
   {
     "sku": "ATB-BUNDLE-MV",
@@ -21,7 +21,7 @@
     "url": "https://manavortex.es/product/magic-the-gathering-lorwyn-eclipsed-play-booster-box-30-sobres-ingles/",
     "tienda": "manavortex",
     "sobres": 30,
-    "setCode": "len"
+    "setCode": "ecl"
   },
   {
     "sku": "ATB-PLAY-MV",
@@ -37,7 +37,7 @@
     "url": "https://manavortex.es/product/magic-the-gathering-marvels-spider-man-bundle-box-ingles/",
     "tienda": "manavortex",
     "sobres": 9,
-    "setCode": "msm"
+    "setCode": "spm"
   },
   {
     "sku": "MSM-PLAY-MV",
@@ -45,7 +45,7 @@
     "url": "https://manavortex.es/product/magic-the-gathering-marvels-spider-man-play-booster-box-30-sobres-ingles/",
     "tienda": "manavortex",
     "sobres": 30,
-    "setCode": "msm"
+    "setCode": "spm"
   },
   {
     "sku": "TDS-PLAY-MV",
@@ -53,7 +53,7 @@
     "url": "https://manavortex.es/product/magic-the-gathering-tarkir-dragonstorm-play-booster-box-30-sobres-ingles/",
     "tienda": "manavortex",
     "sobres": 30,
-    "setCode": "tds"
+    "setCode": "tdm"
   },
   {
     "sku": "FFN-PLAY-MV",
