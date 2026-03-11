@@ -2,7 +2,7 @@ name: MTG Scraper Bot
 
 on:
   schedule:
-    - cron: '0 */6 * * *' # Se ejecuta cada 6 horas
+    - cron: '30 3,9,15,21 * * *' # Se ejecuta cada 6 horas
   workflow_dispatch: # Permite ejecutarlo manualmente con un botón
 
 jobs:
