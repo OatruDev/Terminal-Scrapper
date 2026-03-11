@@ -1,4 +1,3 @@
-const axios = require('axios');
 const cheerio = require('cheerio');
 const fs = require('fs');
 const path = require('path');
@@ -6,7 +5,8 @@ const path = require('path');
 const CONFIG_PATH = path.join(__dirname, 'data', 'config.json');
 const DB_PATH = path.join(__dirname, 'data', 'historico.json');
 
-const client = axios.create({ timeout: 30000, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36' } });
+// Función para pausar la ejecución (simular comportamiento humano)
+const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 function aplicarGEM(precioUsd) {
     if (!precioUsd || precioUsd <= 0) return 0.10;
@@ -18,8 +18,11 @@ function aplicarGEM(precioUsd) {
 async function obtenerEV_DawnglareEU(setCode, numEquivSobres) {
     try {
         const url = `https://api.scryfall.com/cards/search?q=set:${setCode}+(rarity:r+OR+rarity:m)+-is:promo+-is:extra`;
-        const res = await axios.get(url);
-        const cards = res.data.data;
+        const res = await fetch(url);
+        if (!res.ok) return 0;
+        
+        const data = await res.json();
+        const cards = data.data || [];
 
         const rares = cards.filter(c => c.rarity === 'rare').map(c => parseFloat(c.prices.usd || 0));
         const mythics = cards.filter(c => c.rarity === 'mythic').map(c => parseFloat(c.prices.usd || 0));
@@ -47,8 +50,27 @@ async function run() {
 
     for (const item of config) {
         try {
-            const response = await client.get(item.url);
-            const $ = cheerio.load(response.data);
+            // Retardo aleatorio de 1.5 a 3.5 segundos para no alertar a Cloudflare
+            const waitTime = Math.floor(Math.random() * 2000) + 1500;
+            await delay(waitTime);
+
+            // Fetch nativo simulando un navegador Chrome moderno
+            const response = await fetch(item.url, {
+                headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+                    'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+                    'Upgrade-Insecure-Requests': '1'
+                }
+            });
+
+            if (!response.ok) {
+                console.log(`[!] Bloqueo HTTP ${response.status} en ${item.tienda} (${item.sku}).`);
+                continue;
+            }
+
+            const html = await response.text();
+            const $ = cheerio.load(html);
             
             // EXTRACCIÓN ROBUSTA DE PRECIOS
             let rawPrice = "";
@@ -60,13 +82,11 @@ async function run() {
             } else if (item.tienda === 'lichcards') {
                 rawPrice = $('.price-item--sale').first().text() || $('.price-item--regular').first().text();
             } else if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') {
-                // Las tiendas WooCommerce a veces anidan el precio en <bdi> o usan clases genéricas .price
                 rawPrice = $('.woocommerce-Price-amount bdi').first().text() || 
                            $('.woocommerce-Price-amount').first().text() || 
                            $('.price').first().text();
             }
 
-            // FALLBACK DE EMERGENCIA: Si no pilla el selector, busca "XX,XX €" en todo el código fuente
             if (!rawPrice || rawPrice.trim() === '') {
                 const match = $('body').text().match(/(\d+[\.,]\d{2})\s*€|€\s*(\d+[\.,]\d{2})/);
                 if (match) rawPrice = match[1] || match[2];
@@ -75,7 +95,7 @@ async function run() {
             let precioCaja = parseFloat((rawPrice || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
 
             if (precioCaja <= 0) {
-                console.log(`[!] Omitido ${item.sku} - Precio no detectado o sin stock.`);
+                console.log(`[!] Precio no detectado en ${item.sku}.`);
                 continue;
             }
 
