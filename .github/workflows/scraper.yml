@@ -1,0 +1,38 @@
+name: MTG Scraper Bot
+
+on:
+  schedule:
+    - cron: '0 */6 * * *' # Se ejecuta cada 6 horas
+  workflow_dispatch: # Permite ejecutarlo manualmente con un botón
+
+jobs:
+  scrape_and_save:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Necesario para guardar el JSON en el repo
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v3
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Ejecutar Scraper
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: node scraper.js
+
+      - name: Guardar datos (Commit y Push)
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git add data/historico.json
+          git commit -m "[BOT] Actualización de precios MTG" || exit 0
+          git push
