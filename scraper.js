@@ -50,19 +50,34 @@ async function run() {
             const response = await client.get(item.url);
             const $ = cheerio.load(response.data);
             
-            // Lógica unificada para extraer precios (ManaVortex y MagicBarcelona usan las mismas clases de WooCommerce)
-            let precioCaja = 0;
+            // EXTRACCIÓN ROBUSTA DE PRECIOS
+            let rawPrice = "";
             if (item.tienda === 'games-island') {
-                precioCaja = parseFloat($('meta[itemprop="price"]').attr('content')) || 0;
+                rawPrice = $('meta[property="product:price:amount"]').attr('content') || 
+                           $('meta[itemprop="price"]').attr('content') || 
+                           $('.product-detail-price').first().text() || 
+                           $('.price--content').first().text();
             } else if (item.tienda === 'lichcards') {
-                const precioRaw = $('.price-item--sale').first().text() || $('.price-item--regular').first().text();
-                precioCaja = parseFloat(precioRaw.replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
+                rawPrice = $('.price-item--sale').first().text() || $('.price-item--regular').first().text();
             } else if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') {
-                const precioRaw = $('.woocommerce-Price-amount').first().text() || $('meta[itemprop="price"]').attr('content');
-                precioCaja = parseFloat((precioRaw || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
+                // Las tiendas WooCommerce a veces anidan el precio en <bdi> o usan clases genéricas .price
+                rawPrice = $('.woocommerce-Price-amount bdi').first().text() || 
+                           $('.woocommerce-Price-amount').first().text() || 
+                           $('.price').first().text();
             }
 
-            if (precioCaja <= 0) continue;
+            // FALLBACK DE EMERGENCIA: Si no pilla el selector, busca "XX,XX €" en todo el código fuente
+            if (!rawPrice || rawPrice.trim() === '') {
+                const match = $('body').text().match(/(\d+[\.,]\d{2})\s*€|€\s*(\d+[\.,]\d{2})/);
+                if (match) rawPrice = match[1] || match[2];
+            }
+
+            let precioCaja = parseFloat((rawPrice || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
+
+            if (precioCaja <= 0) {
+                console.log(`[!] Omitido ${item.sku} - Precio no detectado o sin stock.`);
+                continue;
+            }
 
             const precioSobre = parseFloat((precioCaja / item.sobres).toFixed(2));
             const evCaja = await obtenerEV_DawnglareEU(item.setCode, item.sobres);
@@ -70,7 +85,6 @@ async function run() {
             const precioAnterior = ultimosPrecios[item.sku] || precioCaja;
             const variacion = parseFloat((precioCaja - precioAnterior).toFixed(2));
 
-            // Lógica de envíos actualizada con la nueva tienda
             let envio = 6.00;
             if (item.tienda === 'games-island') envio = 15.00;
             if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') envio = 5.95;
@@ -91,9 +105,8 @@ async function run() {
                 link: item.url 
             });
             nuevosDatos = true;
-        } catch (err) { console.error(`[X] Error ${item.sku}`); }
+        } catch (err) { console.error(`[X] Error crítico en ${item.sku}: ${err.message}`); }
     }
-    // Aumentamos el límite de guardado a 500 para acomodar más productos por tirada
     if (nuevosDatos) fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-500), null, 2));
 }
 run();
