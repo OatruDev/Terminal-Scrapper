@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MTG_SYS_TERMINAL</title>
+    <style>
+        body { background-color: #000; color: #0f0; font-family: 'Courier New', monospace; padding: 20px; font-size: 14px; }
+        h1 { border-bottom: 2px dashed #0f0; display: inline-block; padding-bottom: 5px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #0f0; padding: 8px; text-align: left; }
+        th { background-color: #002200; }
+        a { color: #0f0; text-decoration: none; }
+        a:hover { background-color: #0f0; color: #000; }
+        .alert { background-color: #330000; color: #f00; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>> MTG_SEALED_TRACKER_SYS_v1</h1>
+    <p>> ESTADO: CONECTADO | LEYENDO DB LOCAL...</p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>FECHA</th>
+                <th>SKU</th>
+                <th>PRODUCTO</th>
+                <th>PR_SOBRE</th>
+                <th>PR_CAJA</th>
+                <th>EV_CAJA</th>
+                <th>ENVIO</th>
+                <th>LINK</th>
+            </tr>
+        </thead>
+        <tbody id="data-body">
+            <tr><td colspan="8">> CARGANDO DATOS...</td></tr>
+        </tbody>
+    </table>
+
+    <script>
+        async function cargarDatos() {
+            try {
+                // Añadimos un timestamp a la URL para evitar que el navegador guarde la caché
+                const res = await fetch(`data/historico.json?t=${new Date().getTime()}`);
+                const data = await res.json();
+                const tbody = document.getElementById('data-body');
+                tbody.innerHTML = '';
+
+                // Mostramos los datos del más nuevo al más antiguo
+                data.reverse().forEach(row => {
+                    const isAlert = (row.precioSobre <= 3.33 && row.ev >= row.precioCaja);
+                    tbody.innerHTML += `
+                        <tr class="${isAlert ? 'alert' : ''}">
+                            <td>${new Date(row.fecha).toLocaleString()}</td>
+                            <td>${row.sku}</td>
+                            <td>${row.nombre}</td>
+                            <td>${row.precioSobre}€</td>
+                            <td>${row.precioCaja}€</td>
+                            <td>${row.ev}€</td>
+                            <td>${row.envio}€</td>
+                            <td><a href="${row.link}" target="_blank">[OPEN]</a></td>
+                        </tr>
+                    `;
+                });
+            } catch (err) {
+                document.getElementById('data-body').innerHTML = `<tr><td colspan="8" style="color:red;">> ERROR_DE_CONEXION_CON_DB</td></tr>`;
+            }
+        }
+        cargarDatos();
+    </script>
+</body>
+</html>
