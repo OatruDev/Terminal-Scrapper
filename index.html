@@ -2,54 +2,21 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>TERMINAL_CMD_MTG</title>
+    <title>CMD_MTG_REPORT</title>
     <style>
-        body {
-            background-color: #000;
-            color: #eee;
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 14px;
-            margin: 20px;
-        }
-
-        h1 { font-size: 18px; margin-bottom: 5px; }
-        .sys-line { margin-bottom: 20px; color: #888; }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-        }
-
-        th {
-            text-align: left;
-            border-bottom: 1px double #eee;
-            padding: 5px;
-            color: #fff;
-        }
-
-        td {
-            padding: 4px 8px;
-            white-space: nowrap;
-        }
-
-        /* Colores de fila según precio de sobre */
-        .row-normal { color: #eee; }
-        .row-highlight { color: #00ff00 !important; font-weight: bold; }
-
-        /* Estilos de bordes ASCII dinámicos */
-        .border-dot { border-left: 1px dotted #444; }
-        .border-star { border-left: 1px solid #444; position: relative; }
-        .border-dash { border-left: 1px dashed #444; }
-
-        .link { color: inherit; text-decoration: underline; }
+        body { background-color: #000; color: #ffffff; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; margin: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { text-align: left; border-bottom: 1px solid #fff; padding: 8px; color: #aaa; }
+        td { padding: 4px 8px; border-left: 1px solid #333; }
+        .highlight { color: #00ff41 !important; } /* Verde Fósforo */
+        .separator { background-color: #222; color: #555; font-weight: bold; text-align: center; padding: 2px; border: none; }
+        a { color: inherit; text-decoration: none; border: 1px solid #444; padding: 0 4px; }
+        a:hover { background: #fff; color: #000; }
     </style>
 </head>
 <body>
-    <h1>Microsoft Windows [Versión 10.0.19045.5131]</h1>
-    <div class="sys-line">(c) Microsoft Corporation. Todos los derechos reservados.<br><br>C:\Users\Oatru\MTG_Scraper> run report_full.exe</div>
-
-    <table id="terminal-table">
+    <div>C:\SCANNERS\MTG> exec report_v3.exe</div>
+    <table id="terminal">
         <thead>
             <tr>
                 <th>TIMESTAMP</th>
@@ -58,51 +25,46 @@
                 <th>SOBRE</th>
                 <th>CAJA</th>
                 <th>ENVIO</th>
-                <th>EV</th>
+                <th>EV_EST</th>
                 <th>TOTAL</th>
                 <th>LINK</th>
             </tr>
         </thead>
-        <tbody id="data-body">
-            </tbody>
+        <tbody id="data-body"></tbody>
     </table>
 
     <script>
-        async function loadData() {
+        async function load() {
             const r = await fetch('data/historico.json?t=' + Date.now());
             const data = await r.json();
             const body = document.getElementById('data-body');
             body.innerHTML = '';
 
-            // Invertimos para ver lo más reciente arriba
-            const reversedData = data.reverse();
-            
-            reversedData.forEach((item, index) => {
-                // Lógica de color: < 4€ verde fósforo, resto blanco CMD
-                const rowClass = item.precioSobre < 4 ? 'row-highlight' : 'row-normal';
-                
-                // Lógica de separador ASCII según el minuto de la fecha (para variar entre . * -)
-                const minute = new Date(item.fecha).getMinutes();
-                const borderStyles = ['border-dot', 'border-dash', 'border-star'];
-                const borderClass = borderStyles[minute % 3];
+            let lastTimestamp = "";
+            data.reverse().forEach(item => {
+                // Separación visual entre pulls
+                if (lastTimestamp && lastTimestamp !== item.fecha) {
+                    body.innerHTML += `<tr><td colspan="9" class="separator">============================= NEW_PULL_SEQUENCE =============================</td></tr>`;
+                }
+                lastTimestamp = item.fecha;
 
-                const row = `
-                    <tr class="${rowClass}">
-                        <td>${new Date(item.fecha).toLocaleString()}</td>
-                        <td class="${borderClass}">${item.sku}</td>
-                        <td class="${borderClass}">${item.nombre.substring(0, 30)}</td>
-                        <td class="${borderClass}">${item.precioSobre}€</td>
-                        <td class="${borderClass}">${item.precioCaja}€</td>
-                        <td class="${borderClass}">${item.envio}€</td>
-                        <td class="${borderClass}">${item.ev}€</td>
-                        <td class="${borderClass}">${item.total}€</td>
-                        <td class="${borderClass}"><a href="${item.link}" class="link" target="_blank">GET</a></td>
-                    </tr>
-                `;
-                body.innerHTML += row;
+                const isChollo = item.precioSobre < 4;
+                const rowClass = isChollo ? 'highlight' : '';
+
+                body.innerHTML += `<tr class="${rowClass}">
+                    <td>${new Date(item.fecha).toLocaleString()}</td>
+                    <td>${item.sku}</td>
+                    <td>${item.nombre}</td>
+                    <td>${item.precioSobre}€</td>
+                    <td>${item.precioCaja}€</td>
+                    <td>${item.envio}€</td>
+                    <td>${item.ev}€</td>
+                    <td style="text-decoration: underline;">${item.total}€</td>
+                    <td><a href="${item.link}" target="_blank">OPEN</a></td>
+                </tr>`;
             });
         }
-        loadData();
+        load();
     </script>
 </body>
 </html>
