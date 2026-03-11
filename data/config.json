@@ -35,5 +35,10 @@
   { "sku": "DSK-PLAY-MB", "nombre": "Duskmourn Play Booster", "url": "https://www.magicbarcelona.net/product/duskmourn-house-of-horror-play-booster-box/", "tienda": "magicbarcelona", "sobres": 36, "setCode": "dsk" },
   { "sku": "OTJ-PLAY-MB", "nombre": "Thunder Junction Play Booster", "url": "https://www.magicbarcelona.net/product/outlaws-of-thunder-junction-play-booster-box/", "tienda": "magicbarcelona", "sobres": 36, "setCode": "otj" },
   { "sku": "MKM-PLAY-MB", "nombre": "Murders at Karlov Manor Play", "url": "https://www.magicbarcelona.net/product/murders-at-karlov-manor-play-booster-box/", "tienda": "magicbarcelona", "sobres": 36, "setCode": "mkm" },
-  { "sku": "BRO-DRAFT-MB", "nombre": "The Brothers War Draft Box", "url": "https://www.magicbarcelona.net/product/the-brothers-war-draft-booster-box/", "tienda": "magicbarcelona", "sobres": 36, "setCode": "bro" }
+  { "sku": "BRO-DRAFT-MB", "nombre": "The Brothers War Draft Box", "url": "https://www.magicbarcelona.net/product/the-brothers-war-draft-booster-box/", "tienda": "magicbarcelona", "sobres": 36, "setCode": "bro" },
+  { "sku": "SPM-PLAY-IT", "nombre": "Spider-Man Play Booster (EN)", "url": "https://itaca.gg/magic/products/booster-box/play/magic-the-gathering-marvels-spider-man-play-booster-box", "tienda": "itaca", "sobres": 30, "setCode": "spm" },
+  { "sku": "ECL-PLAY-IT", "nombre": "Lorwyn Eclipsed Play Booster", "url": "https://itaca.gg/magic/products/booster-box/play/lorwyn-eclipsed-play-booster-box", "tienda": "itaca", "sobres": 30, "setCode": "ecl" },
+  { "sku": "TMT-DRAFT-IT", "nombre": "TMNT Draft Night (EN)", "url": "https://itaca.gg/magic/products/booster-box/draft-night/magic-the-gathering-teenage-mutant-ninja-turtles-draft-night", "tienda": "itaca", "sobres": 17, "setCode": "tmt" },
+  { "sku": "ECL-DRAFT-IT", "nombre": "Lorwyn Eclipsed Draft Night", "url": "https://itaca.gg/magic/products/booster-box/draft-night/lorwyn-eclipsed-draft-night", "tienda": "itaca", "sobres": 17, "setCode": "ecl" },
+  { "sku": "TMT-THEME-IT", "nombre": "TMNT Turtle Team Up", "url": "https://itaca.gg/magic/products/othersealed/magic-the-gathering-teenage-mutant-ninja-turtles-turtle-team-up", "tienda": "itaca", "sobres": 21.16, "setCode": "tmt" }
 ]

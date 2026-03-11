@@ -52,11 +52,11 @@ async function run() {
             const waitTime = Math.floor(Math.random() * 2000) + 1500;
             await delay(waitTime);
 
-            // Disfraz de Googlebot para evadir bloqueos severos
             const botAgent = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
             const humanAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
             
-            const ua = (item.tienda === 'games-island' || item.tienda === 'magicbarcelona') ? botAgent : humanAgent;
+            // Aplicamos Googlebot a las tiendas problemáticas
+            const ua = (item.tienda === 'games-island' || item.tienda === 'magicbarcelona' || item.tienda === 'itaca') ? botAgent : humanAgent;
 
             const response = await fetch(item.url, {
                 headers: {
@@ -67,7 +67,7 @@ async function run() {
             });
 
             if (!response.ok) {
-                console.log(`[!] Bloqueo HTTP ${response.status} en ${item.tienda} (${item.sku}). Intentando evadir...`);
+                console.log(`[!] Bloqueo HTTP ${response.status} en ${item.tienda} (${item.sku}). Posible mitigación de Cloudflare.`);
                 continue;
             }
 
@@ -78,16 +78,18 @@ async function run() {
             if (item.tienda === 'games-island') {
                 rawPrice = $('meta[property="product:price:amount"]').attr('content') || 
                            $('meta[itemprop="price"]').attr('content') || 
-                           $('.product-detail-price').first().text() || 
-                           $('.price--content').first().text();
+                           $('.product-detail-price').first().text();
             } else if (item.tienda === 'lichcards') {
                 rawPrice = $('.price-item--sale').first().text() || $('.price-item--regular').first().text();
             } else if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') {
                 rawPrice = $('.woocommerce-Price-amount bdi').first().text() || 
-                           $('.woocommerce-Price-amount').first().text() || 
-                           $('.price').first().text();
+                           $('.woocommerce-Price-amount').first().text();
+            } else if (item.tienda === 'itaca') {
+                // Ítaca suele usar .price o .current-price
+                rawPrice = $('.price').first().text() || $('.current-price').first().text();
             }
 
+            // Fallback general de emergencia
             if (!rawPrice || rawPrice.trim() === '') {
                 const match = $('body').text().match(/(\d+[\.,]\d{2})\s*€|€\s*(\d+[\.,]\d{2})/);
                 if (match) rawPrice = match[1] || match[2];
@@ -108,7 +110,7 @@ async function run() {
 
             let envio = 6.00;
             if (item.tienda === 'games-island') envio = 15.00;
-            if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') envio = 5.95;
+            if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona' || item.tienda === 'itaca') envio = 4.25;
             if (item.tienda === 'lichcards' && precioCaja >= 50) envio = 0;
 
             const total = parseFloat((precioCaja + envio).toFixed(2));
