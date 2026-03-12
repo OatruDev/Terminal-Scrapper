@@ -2,8 +2,16 @@ name: MTG Scraper Bot
 
 on:
   schedule:
-    - cron: '30 3,9,15,21 * * *' # Se ejecuta cada 6 horas
+    # Se ejecuta a las 09:17, 15:17, 21:17 y 03:17 UTC.
+    # En España (UTC+1): 10:17, 16:17, 22:17, 04:17.
+    # El minuto "17" evita los cuellos de botella masivos de GitHub.
+    - cron: '17 3,9,15,21 * * *'
   workflow_dispatch: # Permite ejecutarlo manualmente con un botón
+
+# Evita que dos ejecuciones se pisen y corrompan el historico.json
+concurrency:
+  group: mtg-scraper-group
+  cancel-in-progress: false
 
 jobs:
   scrape_and_save:
@@ -13,15 +21,18 @@ jobs:
 
     steps:
       - name: Descargar repositorio
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4 # Actualizado a la última versión recomendada
+        with:
+          fetch-depth: 0 # Necesario para que el rebase funcione correctamente
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm' # Optimización recomendada: guarda en caché las dependencias
 
       - name: Instalar dependencias
-        run: npm install
+        run: npm ci # Más estricto y rápido que npm install para entornos CI
 
       - name: Ejecutar Scraper
         env:
@@ -32,7 +43,14 @@ jobs:
       - name: Guardar datos (Commit y Push)
         run: |
           git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add data/historico.json
-          git commit -m "[BOT] Actualización de precios MTG" || exit 0
-          git push
+          
+          # Solo hace commit y push si realmente hay cambios en el archivo
+          if git diff-index --quiet HEAD --; then
+            echo "Sin cambios en los precios. Se omite el commit."
+          else
+            git commit -m "[BOT] Actualización automática de precios MTG"
+            git pull --rebase origin main
+            git push
+          fi
