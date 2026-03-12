@@ -55,7 +55,6 @@ async function run() {
             const botAgent = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
             const humanAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
             
-            // Magic Barcelona usa Cloudflare, aplicamos el disfraz de Googlebot
             const ua = (item.tienda === 'games-island' || item.tienda === 'magicbarcelona' || item.tienda === 'itaca') ? botAgent : humanAgent;
 
             const response = await fetch(item.url, {
@@ -77,26 +76,37 @@ async function run() {
 
             if (item.tienda === 'games-island') {
                 rawPrice = $('meta[property="product:price:amount"]').attr('content') || 
-                           $('meta[itemprop="price"]').attr('content');
+                           $('.product-detail-price').first().text();
             } else if (item.tienda === 'lichcards') {
                 rawPrice = $('meta[property="og:price:amount"]').attr('content') || 
-                           $('meta[property="product:price:amount"]').attr('content');
+                           $('.price-item--sale').first().text() || 
+                           $('.price-item--regular').first().text();
             } else if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') {
-                // WooCommerce: Primero miramos los metadatos ocultos (inmunes a cambios de diseño web)
-                rawPrice = $('meta[property="product:price:amount"]').attr('content') || 
-                           $('.price ins .woocommerce-Price-amount bdi').first().text() || 
-                           $('.price .woocommerce-Price-amount bdi').first().text();
+                // Táctica de aislamiento: Buscar solo dentro del resumen del producto principal
+                let priceBox = $('.summary.entry-summary .price').first();
+                if (priceBox.length === 0) priceBox = $('.product .price').first(); // Fallback de estructura
+                rawPrice = priceBox.text();
             } else if (item.tienda === 'itaca') {
-                rawPrice = $('.price').first().text() || $('.current-price').first().text();
+                rawPrice = $('.current-price').first().text() || $('.price').first().text();
             }
 
-            // Fallback universal
-            if (!rawPrice || rawPrice.trim() === '') {
-                const match = $('body').text().match(/(\d+[\.,]\d{2})\s*€|€\s*(\d+[\.,]\d{2})/);
-                if (match) rawPrice = match[1] || match[2];
+            // Motor de limpieza Regex de alta precisión (Evita fusiones tipo 150.00€120.00€)
+            let precioCaja = 0;
+            const priceMatches = (rawPrice || "").match(/\d+[\.,]\d{2}/g);
+            
+            if (priceMatches && priceMatches.length > 0) {
+                // Si hay varios precios encontrados (ej: normal y rebajado), toma siempre el último
+                precioCaja = parseFloat(priceMatches[priceMatches.length - 1].replace(',', '.'));
+            } else {
+                // Fallback por si la regex no captura el formato exacto
+                precioCaja = parseFloat((rawPrice || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
             }
 
-            let precioCaja = parseFloat((rawPrice || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
+            // Ultima red de seguridad: Los meta tags ocultos si el HTML visible falla por completo
+            if (precioCaja <= 0) {
+                const metaPrice = $('meta[property="product:price:amount"]').attr('content') || $('meta[itemprop="price"]').attr('content');
+                precioCaja = parseFloat(metaPrice) || 0;
+            }
 
             if (precioCaja <= 0) {
                 console.log(`[!] Precio no detectado en ${item.sku}.`);
