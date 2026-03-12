@@ -51,6 +51,7 @@ function getShippingCost(tienda, precioCaja) {
     if (tienda === 'manavortex' || tienda === 'magicbarcelona') return 5.95;
     if (tienda === 'itaca') return 4.25;
     if (tienda === 'lichcards') return precioCaja >= 50 ? 0 : 6.00;
+    if (tienda === 'bazaarofmagic') return 9.95;
     return 6.00; 
 }
 
@@ -129,6 +130,8 @@ async function run() {
                 let priceBox = $('.summary.entry-summary .price').first();
                 if (priceBox.length === 0) priceBox = $('.product .price').first();
                 rawPrice = priceBox.text();
+            } else if (item.tienda === 'bazaarofmagic') {
+                rawPrice = $('meta[itemprop="price"]').attr('content') || $('.price').first().text();
             } else if (item.tienda === 'itaca') {
                 rawPrice = $('.current-price').first().text() || $('.price').first().text();
             }
