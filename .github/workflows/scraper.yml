@@ -2,7 +2,8 @@ name: MTG Scraper Bot
 
 on:
   schedule:
-    - cron: '17 3,9,15,21 * * *'
+    # 09:47 y 15:47 UTC equivalen a 10:47 y 16:47 CET (España peninsular)
+    - cron: '47 9,15 * * *'
   workflow_dispatch:
 
 concurrency:
