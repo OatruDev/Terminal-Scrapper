@@ -7,6 +7,9 @@ const DB_PATH = path.join(__dirname, 'data', 'historico.json');
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+// Caché en RAM para no machacar la API de Scryfall
+const scryfallCache = new Map();
+
 function aplicarGEM(precioUsd) {
     if (!precioUsd || precioUsd <= 0) return 0.10;
     if (precioUsd < 1.00) return 0.15;
@@ -14,14 +17,31 @@ function aplicarGEM(precioUsd) {
     return precioUsd * 0.75;
 }
 
+// EV Engine con Caché y Paginación (Soporta sets enormes)
 async function obtenerEV_DawnglareEU(setCode, numEquivSobres) {
+    let cards = [];
+
     try {
-        const url = `https://api.scryfall.com/cards/search?q=set:${setCode}+(rarity:r+OR+rarity:m)+-is:promo+-is:extra`;
-        const res = await fetch(url);
-        if (!res.ok) return 0;
-        
-        const data = await res.json();
-        const cards = data.data || [];
+        if (scryfallCache.has(setCode)) {
+            cards = scryfallCache.get(setCode);
+        } else {
+            let url = `https://api.scryfall.com/cards/search?q=set:${setCode}+(rarity:r+OR+rarity:m)+-is:promo+-is:extra`;
+            
+            while (url) {
+                const res = await fetch(url);
+                if (!res.ok) break;
+                
+                const data = await res.json();
+                if (data.data) cards.push(...data.data);
+
+                url = data.has_more ? data.next_page : null;
+                if (url) await delay(100); // Respetar rate limits de Scryfall (10 peticiones/seg)
+            }
+            
+            scryfallCache.set(setCode, cards);
+        }
+
+        if (cards.length === 0) return 0;
 
         const rares = cards.filter(c => c.rarity === 'rare').map(c => parseFloat(c.prices.usd || 0));
         const mythics = cards.filter(c => c.rarity === 'mythic').map(c => parseFloat(c.prices.usd || 0));
@@ -34,10 +54,28 @@ async function obtenerEV_DawnglareEU(setCode, numEquivSobres) {
         
         return parseFloat((evCajaUsd * 0.80).toFixed(2));
     } catch (e) {
+        console.error(`[!] Error EV en ${setCode}: ${e.message}`);
         return 0;
     }
 }
 
+// Módulos Auxiliares de Configuración (Facilita añadir tiendas en el futuro)
+function getShippingCost(tienda, precioCaja) {
+    if (tienda === 'games-island') return 15.00;
+    if (tienda === 'manavortex' || tienda === 'magicbarcelona') return 5.95;
+    if (tienda === 'itaca') return 4.25;
+    if (tienda === 'lichcards') return precioCaja >= 50 ? 0 : 6.00;
+    return 6.00; // Fallback
+}
+
+function getUserAgent(tienda) {
+    const botAgent = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+    const humanAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
+    const botStores = ['games-island', 'magicbarcelona', 'itaca'];
+    return botStores.includes(tienda) ? botAgent : humanAgent;
+}
+
+// Bucle Principal Reducido
 async function run() {
     const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
     let db = JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
@@ -52,10 +90,7 @@ async function run() {
             const waitTime = Math.floor(Math.random() * 2000) + 1500;
             await delay(waitTime);
 
-            const botAgent = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
-            const humanAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
-            
-            const ua = (item.tienda === 'games-island' || item.tienda === 'magicbarcelona' || item.tienda === 'itaca') ? botAgent : humanAgent;
+            const ua = getUserAgent(item.tienda);
 
             const response = await fetch(item.url, {
                 headers: { 
@@ -114,18 +149,15 @@ async function run() {
             const precioAnterior = ultimosPrecios[item.sku] || precioCaja;
             const variacion = parseFloat((precioCaja - precioAnterior).toFixed(2));
 
-            let envio = 6.00;
-            if (item.tienda === 'games-island') envio = 15.00;
-            if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') envio = 5.95;
-            if (item.tienda === 'itaca') envio = 4.25;
-            if (item.tienda === 'lichcards' && precioCaja >= 50) envio = 0;
-
+            const envio = getShippingCost(item.tienda, precioCaja);
             const total = parseFloat((precioCaja + envio).toFixed(2));
 
             db.push({ fecha: timestamp, sku: item.sku, nombre: item.nombre, precioCaja, precioSobre, variacion, ev: evCaja, envio, total, link: item.url });
             nuevosDatos = true;
         } catch (err) { console.error(`[X] Error en ${item.sku}: ${err.message}`); }
     }
-    if (nuevosDatos) fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-500), null, 2));
+    
+    // Aumentado a 1000 para que tu BBDD retenga más histórico de precios
+    if (nuevosDatos) fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-1000), null, 2));
 }
 run();
