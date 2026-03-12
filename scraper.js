@@ -82,27 +82,22 @@ async function run() {
                            $('.price-item--sale').first().text() || 
                            $('.price-item--regular').first().text();
             } else if (item.tienda === 'manavortex' || item.tienda === 'magicbarcelona') {
-                // Táctica de aislamiento: Buscar solo dentro del resumen del producto principal
                 let priceBox = $('.summary.entry-summary .price').first();
-                if (priceBox.length === 0) priceBox = $('.product .price').first(); // Fallback de estructura
+                if (priceBox.length === 0) priceBox = $('.product .price').first();
                 rawPrice = priceBox.text();
             } else if (item.tienda === 'itaca') {
                 rawPrice = $('.current-price').first().text() || $('.price').first().text();
             }
 
-            // Motor de limpieza Regex de alta precisión (Evita fusiones tipo 150.00€120.00€)
             let precioCaja = 0;
             const priceMatches = (rawPrice || "").match(/\d+[\.,]\d{2}/g);
             
             if (priceMatches && priceMatches.length > 0) {
-                // Si hay varios precios encontrados (ej: normal y rebajado), toma siempre el último
                 precioCaja = parseFloat(priceMatches[priceMatches.length - 1].replace(',', '.'));
             } else {
-                // Fallback por si la regex no captura el formato exacto
                 precioCaja = parseFloat((rawPrice || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
             }
 
-            // Ultima red de seguridad: Los meta tags ocultos si el HTML visible falla por completo
             if (precioCaja <= 0) {
                 const metaPrice = $('meta[property="product:price:amount"]').attr('content') || $('meta[itemprop="price"]').attr('content');
                 precioCaja = parseFloat(metaPrice) || 0;
