@@ -36,7 +36,7 @@ const ESTRATEGIAS = {
         }
     },
     'magicbarcelona': {
-        tipo: 'amigable', // Puedes cambiar a 'hostil' si empiezan a bloquear
+        tipo: 'amigable',
         costoEnvio: () => 5.95,
         extraerPrecio: ($) => {
             let p = $('.summary.entry-summary .price').first();
@@ -177,8 +177,21 @@ async function run() {
             const waitTime = Math.floor(Math.random() * 3000) + 2000;
             await delay(waitTime);
 
-            const headers = getStealthHeaders(estrategia.tipo);
-            const response = await fetch(item.url, { headers });
+            let targetUrl = item.url;
+            let opcionesFetch = { headers: getStealthHeaders(estrategia.tipo) };
+
+            // Redirección de tiendas hostiles a través de ScraperAPI
+            if (estrategia.tipo === 'hostil') {
+                const apiKey = process.env.SCRAPER_API_KEY;
+                if (!apiKey) {
+                    console.log(`[!] API Key no encontrada. Saltando tienda hostil: ${item.tienda}`);
+                    continue;
+                }
+                targetUrl = `http://api.scraperapi.com/?api_key=${apiKey}&url=${encodeURIComponent(item.url)}&render=true`;
+                opcionesFetch = {}; // ScraperAPI pone las cabeceras por nosotros
+            }
+
+            const response = await fetch(targetUrl, opcionesFetch);
 
             if (!response.ok) {
                 console.log(`[!] Bloqueo HTTP ${response.status} en ${item.tienda} (${item.sku}).`);

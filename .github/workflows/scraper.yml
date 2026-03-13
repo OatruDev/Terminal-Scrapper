@@ -32,6 +32,8 @@ jobs:
         run: npm ci
 
       - name: Ejecutar Scraper
+        env:
+          SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
         run: node scraper.js
 
       - name: Guardar datos (Commit y Push)
