@@ -126,11 +126,12 @@ function getStealthHeaders(tipo) {
 
 function limpiarPrecio(rawPrice, $) {
     let precio = 0;
-    const priceMatches = (rawPrice || "").match(/\d+[\.,]\d{2}/g);
+    // Se añade .toString() por seguridad en caso de que cheerio devuelva un objeto no serializable
+    const priceMatches = (rawPrice || "").toString().match(/\d+[\.,]\d{2}/g);
     if (priceMatches && priceMatches.length > 0) {
         precio = parseFloat(priceMatches[priceMatches.length - 1].replace(',', '.'));
     } else {
-        precio = parseFloat((rawPrice || "").replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
+        precio = parseFloat((rawPrice || "").toString().replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
     }
 
     if (precio <= 0) {
@@ -187,7 +188,9 @@ async function run() {
                     console.log(`[!] API Key no encontrada. Saltando tienda hostil: ${item.tienda}`);
                     continue;
                 }
-                targetUrl = `http://api.scraperapi.com/?api_key=${apiKey}&url=${encodeURIComponent(item.url)}&render=true`;
+                
+                // Añadido country_code=es para forzar IP de España
+                targetUrl = `http://api.scraperapi.com/?api_key=${apiKey}&url=${encodeURIComponent(item.url)}&render=true&country_code=es`;
                 opcionesFetch = {}; // ScraperAPI pone las cabeceras por nosotros
             }
 
@@ -205,9 +208,12 @@ async function run() {
             const rawPrice = estrategia.extraerPrecio($);
             const precioCaja = limpiarPrecio(rawPrice, $);
 
-            // Validación de Cordura (Sanity Check)
+            // Validación de Cordura (Sanity Check) y Volcado de Debug
             if (precioCaja < 10 || precioCaja > 1000) {
                 console.log(`[!] Precio anómalo (${precioCaja}€) ignorado en ${item.sku}.`);
+                if (precioCaja === 0 && estrategia.tipo === 'hostil') {
+                    console.log(`[DEBUG] HTML recibido para ${item.sku}:`, $.html().substring(0, 500));
+                }
                 continue;
             }
 
