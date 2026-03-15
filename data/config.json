@@ -46,6 +46,6 @@
   { "sku": "DSK-BOOB-BM", "nombre": "Duskmourn Play Booster", "url": "https://www.bazaarofmagic.eu/en-WW/p/magic-the-gathering-duskmourn-house-of-horror-play-booster-box-36-play-boosters/9116754", "tienda": "bazaarofmagic", "sobres": 36, "setCode": "dsk" },
   { "sku": "TDM-BOOB-BM", "nombre": "Tarkir Dragonstorm Play Booster", "url": "https://www.bazaarofmagic.eu/en-WW/p/magic-the-gathering-tarkir-dragonstorm-play-booster-box-30-play-boosters/9132499", "tienda": "bazaarofmagic", "sobres": 30, "setCode": "tdm" },
   { "sku": "DFT-BOOB-BM", "nombre": "Aetherdrift Play Booster", "url": "https://www.bazaarofmagic.eu/en-WW/p/magic-the-gathering-aetherdrift-play-booster-box-30-play-boosters-incl-box-topper/9128143", "tienda": "bazaarofmagic", "sobres": 30, "setCode": "dft" },
-  { "sku": "NEO-DBOOB-BM", "nombre": "Kamigawa Neon Dynasty Draft Box", "url": "https://www.bazaarofmagic.eu/en-WW/p/draft-booster-box-kamigawa-neon-dynasty/9068256", "tienda": "bazaarofmagic", "sobres": 36, "setCode": "neo" }
+  { "sku": "NEO-DBOOB-BM", "nombre": "Kamigawa Neon Dynasty Draft Box", "url": "https://www.bazaarofmagic.eu/en-WW/p/draft-booster-box-kamigawa-neon-dynasty/9068256", "tienda": "bazaarofmagic", "sobres": 36, "setCode": "neo" },
   { "sku": "TDM-BOOB-GI-ES", "nombre": "Tarkir Dragonstorm Play Booster (ES)", "url": "https://games-island.eu/Tarkir-Dragonstorm-Play-Booster-Box-Spanish", "tienda": "games-island", "setCode": "tdm", "sobres": 36}
 ]
