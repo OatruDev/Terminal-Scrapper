@@ -14,7 +14,8 @@ const ESTRATEGIAS = {
     'games-island': {
         tipo: 'hostil',
         costoEnvio: () => 15.00,
-        extraerPrecio: ($) => $('meta[property="product:price:amount"]').attr('content') || $('.product-detail-price').first().text()
+        extraerPrecio: ($) => $('meta[property="product:price:amount"]').attr('content') || $('.product-detail-price').first().text(),
+        ajusteExtra: (precio) => parseFloat((precio / 1.19 * 1.21).toFixed(2)) // Pasa de IVA DE (19%) a IVA ES (21%)
     },
     'itaca': {
         tipo: 'hostil',
@@ -24,7 +25,12 @@ const ESTRATEGIAS = {
     'lichcards': {
         tipo: 'amigable',
         costoEnvio: (precio) => precio >= 50 ? 0 : 6.00,
-        extraerPrecio: ($) => $('meta[property="og:price:amount"]').attr('content') || $('.price-item--sale').first().text() || $('.price-item--regular').first().text()
+        extraerPrecio: ($) => {
+            // Selector ultra-específico de Shopify Dawn Theme para evitar leer el MSRP
+            let p = $('.price__sale .price-item--sale').first().text().trim();
+            if (!p) p = $('.price__regular .price-item--regular').first().text().trim();
+            return p;
+        }
     },
     'manavortex': {
         tipo: 'amigable',
@@ -61,7 +67,6 @@ function aplicarGEM(precioUsd) {
     return precioUsd * 0.75;
 }
 
-// Pre-calcula el EV base (por sobre) de todos los sets necesarios de golpe
 async function preCalcularEVs(config) {
     const evCacheBase = {};
     const setsUnicos = [...new Set(config.map(item => item.setCode))];
@@ -88,16 +93,14 @@ async function preCalcularEVs(config) {
                 const avgRare = rares.length > 0 ? rares.reduce((a, b) => a + aplicarGEM(b), 0) / rares.length : 0;
                 const avgMythic = mythics.length > 0 ? mythics.reduce((a, b) => a + aplicarGEM(b), 0) / mythics.length : 0;
                 
-                // Guardamos el EV de un "Slot Raro" estándar para este set
                 evCacheBase[setCode] = (avgRare * 0.875) + (avgMythic * 0.125);
             } else {
                 evCacheBase[setCode] = 0;
             }
         } catch (e) {
-            console.error(`[!] Error obteniendo datos de Scryfall para ${setCode}: ${e.message}`);
             evCacheBase[setCode] = 0;
         }
-        await delay(200); // Pausa de cortesía entre sets
+        await delay(200); 
     }
     return evCacheBase;
 }
@@ -124,19 +127,15 @@ function getStealthHeaders(tipo) {
     return { 'User-Agent': botAgent, 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9' };
 }
 
-function limpiarPrecio(rawPrice, $) {
+function limpiarPrecio(rawPrice) {
     let precio = 0;
-    // Se añade .toString() por seguridad en caso de que cheerio devuelva un objeto no serializable
-    const priceMatches = (rawPrice || "").toString().match(/\d+[\.,]\d{2}/g);
+    const stringPrice = (rawPrice || "").toString();
+    const priceMatches = stringPrice.match(/\d+[\.,]\d{2}/g);
+    
     if (priceMatches && priceMatches.length > 0) {
         precio = parseFloat(priceMatches[priceMatches.length - 1].replace(',', '.'));
     } else {
-        precio = parseFloat((rawPrice || "").toString().replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
-    }
-
-    if (precio <= 0) {
-        const metaPrice = $('meta[property="product:price:amount"]').attr('content') || $('meta[itemprop="price"]').attr('content');
-        precio = parseFloat(metaPrice) || 0;
+        precio = parseFloat(stringPrice.replace(/[^\d,.]/g, '').replace(',', '.')) || 0;
     }
     return precio;
 }
@@ -159,21 +158,15 @@ async function run() {
     const timestamp = new Date().toISOString();
     let nuevosDatos = false;
 
-    // 1. Pre-cargar el EV de Scryfall (Optimización)
     const evCacheBase = await preCalcularEVs(config);
 
-    // 2. Mapa de precios anteriores
     const ultimosPrecios = {};
     db.forEach(item => { ultimosPrecios[item.sku] = item.precioCaja; });
 
-    // 3. Ejecución Secuencial Sigilosa
     for (const item of config) {
         try {
             const estrategia = ESTRATEGIAS[item.tienda];
-            if (!estrategia) {
-                console.error(`[!] No hay estrategia definida para la tienda: ${item.tienda}`);
-                continue;
-            }
+            if (!estrategia) continue;
 
             const waitTime = Math.floor(Math.random() * 3000) + 2000;
             await delay(waitTime);
@@ -181,43 +174,33 @@ async function run() {
             let targetUrl = item.url;
             let opcionesFetch = { headers: getStealthHeaders(estrategia.tipo) };
 
-            // Redirección de tiendas hostiles a través de ScraperAPI
             if (estrategia.tipo === 'hostil') {
                 const apiKey = process.env.SCRAPER_API_KEY;
-                if (!apiKey) {
-                    console.log(`[!] API Key no encontrada. Saltando tienda hostil: ${item.tienda}`);
-                    continue;
-                }
-                
-                // Añadido country_code=es para forzar IP de España
+                if (!apiKey) continue;
                 targetUrl = `http://api.scraperapi.com/?api_key=${apiKey}&url=${encodeURIComponent(item.url)}&render=true&country_code=es`;
-                opcionesFetch = {}; // ScraperAPI pone las cabeceras por nosotros
+                opcionesFetch = {}; 
             }
 
             const response = await fetch(targetUrl, opcionesFetch);
 
-            if (!response.ok) {
-                console.log(`[!] Bloqueo HTTP ${response.status} en ${item.tienda} (${item.sku}).`);
-                continue;
-            }
+            if (!response.ok) continue;
 
             const html = await response.text();
             const $ = cheerio.load(html);
             
-            // Extracción usando el patrón de estrategia
             const rawPrice = estrategia.extraerPrecio($);
-            const precioCaja = limpiarPrecio(rawPrice, $);
+            let precioCaja = limpiarPrecio(rawPrice);
+            
+            // Aplicación de ajustes extra (como el recálculo del IVA)
+            if (estrategia.ajusteExtra && precioCaja > 0) {
+                precioCaja = estrategia.ajusteExtra(precioCaja);
+            }
 
-            // Validación de Cordura (Sanity Check) y Volcado de Debug
             if (precioCaja < 10 || precioCaja > 1000) {
                 console.log(`[!] Precio anómalo (${precioCaja}€) ignorado en ${item.sku}.`);
-                if (precioCaja === 0 && estrategia.tipo === 'hostil') {
-                    console.log(`[DEBUG] HTML recibido para ${item.sku}:`, $.html().substring(0, 500));
-                }
                 continue;
             }
 
-            // Cálculos Finales
             const evCaja = parseFloat(((evCacheBase[item.setCode] || 0) * item.sobres * 0.80).toFixed(2));
             const precioSobre = parseFloat((precioCaja / item.sobres).toFixed(2));
             const precioAnterior = ultimosPrecios[item.sku] || precioCaja;
@@ -227,7 +210,7 @@ async function run() {
 
             db.push({ fecha: timestamp, sku: item.sku, nombre: item.nombre, precioCaja, precioSobre, variacion, ev: evCaja, envio, total, link: item.url });
             nuevosDatos = true;
-            console.log(`[OK] ${item.sku} procesado.`);
+            console.log(`[OK] ${item.sku} procesado a ${precioCaja}€.`);
 
         } catch (err) { 
             console.error(`[X] Error en ${item.sku}: ${err.message}`); 

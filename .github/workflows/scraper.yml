@@ -2,8 +2,8 @@ name: MTG Scraper Bot
 
 on:
   schedule:
-    # 09:47 y 15:47 UTC equivalen a 10:47 y 16:47 CET (España peninsular)
-    - cron: '47 9,15 * * *'
+    # 1 sola ejecución diaria a las 10:47 UTC para mantener el límite del Free Tier
+    - cron: '47 10 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -47,5 +47,5 @@ jobs:
           else
             git commit -m "[BOT] Actualización automática de precios MTG"
             git pull --rebase --autostash origin main
-            git push
+            git push origin main
           fi

@@ -9,35 +9,39 @@
         th { text-align: left; border-bottom: 1px solid #fff; padding: 8px; color: #aaa; text-transform: uppercase; }
         td { padding: 4px 8px; border-left: 1px solid #222; }
         .highlight { color: #00ff41 !important; } 
-        .separator { background-color: #111; color: #444; font-size: 10px; text-align: center; padding: 5px; border: none; }
+        .separator { background-color: #111; color: #444; font-size: 10px; text-align: center; padding: 5px; border: none; cursor: pointer; user-select: none; }
+        .separator:hover { background-color: #222; color: #888; }
+        .toggle-icon { display: inline-block; width: 20px; color: #00ff41; font-weight: bold;}
         .precio-caja { display: inline-block; }
         .var-positiva { color: #ff4444; } 
         .var-negativa { color: #00ff41; } 
         .var-neutra { color: #555; }
         a { color: inherit; text-decoration: none; border: 1px solid #333; padding: 0 4px; }
         a:hover { background: #fff; color: #000; }
-        
-        /* Estilos de la Leyenda */
-        .legend-box {
-            margin-top: 30px;
-            padding: 15px;
-            border: 1px dashed #555;
-            display: inline-block;
-            color: #888;
-            background-color: #050505;
-        }
-        .legend-box strong { color: #aaa; }
-        .legend-box span.code { color: #fff; font-weight: bold; }
-        
-        /* Pequeño separador visual entre diferentes familias de productos */
-        .family-end { border-bottom: 1px solid #333; }
+        .row-even { background-color: #0a0a0a; }
+        .row-odd { background-color: #000000; }
+        .table-container { border: 1px solid #333; }
+        .header-row { background-color: #1a1a1a; }
     </style>
+    <script>
+        function toggleGroup(id, el) {
+            const tbody = document.getElementById(id);
+            const iconSpan = el.querySelector('.toggle-icon');
+            if (tbody.style.display === 'none') {
+                tbody.style.display = '';
+                iconSpan.innerText = '▼';
+            } else {
+                tbody.style.display = 'none';
+                iconSpan.innerText = '▶';
+            }
+        }
+    </script>
 </head>
 <body>
-    <div>C:\SCANNERS\MTG> exec report_v6.exe --track-variance --us-oracle</div>
-    <table id="terminal">
-        <thead>
-            <tr>
+    <h2>> MTG MARKET TERMINAL [ONLINE]</h2>
+    <div class="table-container">
+        <table id="log-table">
+            <tr class="header-row">
                 <th>TIMESTAMP</th>
                 <th>SKU</th>
                 <th>PRODUCTO</th>
@@ -49,89 +53,52 @@
                 <th>TOTAL</th>
                 <th>LINK</th>
             </tr>
-        </thead>
-        <tbody id="data-body"></tbody>
-    </table>
-
-    <div class="legend-box">
-        <strong>> SYSTEM_DICT: NOMENCLATURA DE SKU [SET]_[TIPO]_[TIENDA]</strong><br><br>
-        * <span class="code">DRAFT</span>  = Draft Night Box (Formato de 12+1 sobres)<br>
-        * <span class="code">BOOB</span>   = Booster Box (Cajas grandes de 30+ sobres. Play, Set o Draft antiguos)<br>
-        * <span class="code">TEAM</span>   = Turtle Team Up (Exclusivo TMNT)<br>
-        * <span class="code">THEME</span>  = Theme Decks (Estrictamente mazos temáticos)<br>
-        * <span class="code">BUNDLE</span> = Fat Pack / Bundle (9-10 sobres regulares)<br>
-        * <span class="code">JUMP</span>   = Jumpstart Box (24 sobres)<br>
-        * <span class="code">CBBX</span>   = Collector Booster Box (Carísimas por un brillito, no recomendadas)
+        </table>
     </div>
 
     <script>
         async function load() {
-            const r = await fetch('data/historico.json?t=' + Date.now());
-            const data = await r.json();
-            const body = document.getElementById('data-body');
-            body.innerHTML = '';
-
-            // 1. Agrupar todo el historial por "Lote de escaneo" (fecha exacta)
-            const escaneos = {};
+            const res = await fetch('data/historico.json');
+            const data = await res.json();
+            const table = document.getElementById('log-table');
+            
+            const groups = {};
             data.forEach(item => {
-                if (!escaneos[item.fecha]) escaneos[item.fecha] = [];
-                escaneos[item.fecha].push(item);
+                if (!groups[item.fecha]) groups[item.fecha] = [];
+                groups[item.fecha].push(item);
             });
 
-            // Ordenar los escaneos del más reciente al más antiguo
-            const fechasOrdenadas = Object.keys(escaneos).sort((a, b) => new Date(b) - new Date(a));
+            const sortedDates = Object.keys(groups).sort((a, b) => new Date(b) - new Date(a));
 
-            fechasOrdenadas.forEach((fecha, index) => {
-                // Separador de escaneo
-                if (index === 0) {
-                    body.innerHTML += `<tr><td colspan="10" class="separator" style="color:#00ff41;">------------------- ÚLTIMO ESCANEO: ${new Date(fecha).toLocaleString()} -------------------</td></tr>`;
-                } else {
-                    body.innerHTML += `<tr><td colspan="10" class="separator">------------------- HISTÓRICO: ${new Date(fecha).toLocaleString()} -------------------</td></tr>`;
-                }
-
-                const lote = escaneos[fecha];
-                const familias = {};
-
-                // 2. Agrupar los productos de este escaneo por Familia (SET-TIPO)
-                lote.forEach(item => {
-                    const partes = item.sku.split('-');
-                    const baseSku = partes.length >= 2 ? `${partes[0]}-${partes[1]}` : item.sku;
-                    
-                    if (!familias[baseSku]) familias[baseSku] = [];
-                    familias[baseSku].push(item);
-                });
-
-                const conCompetencia = [];
-                const huerfanos = [];
-
-                // 3. Separar productos con varias tiendas de los que solo tienen una
-                Object.keys(familias).sort().forEach(baseSku => {
-                    // Ordenar internamente por SKU para que las tiendas queden alfabéticas
-                    familias[baseSku].sort((a, b) => a.sku.localeCompare(b.sku));
-
-                    if (familias[baseSku].length > 1) {
-                        // Marcamos el último elemento de la familia para ponerle una línea divisoria en CSS
-                        familias[baseSku][familias[baseSku].length - 1].isLastInFamily = true;
-                        conCompetencia.push(...familias[baseSku]);
-                    } else {
-                        huerfanos.push(...familias[baseSku]);
-                    }
-                });
-
-                // Unir los grupos: primero la guerra de precios, luego los solitarios
-                const loteOrdenado = [...conCompetencia, ...huerfanos];
-
-                // 4. Pintar las filas
-                loteOrdenado.forEach(item => {
-                    const isChollo = item.precioSobre < 4;
-                    const rowClass = isChollo ? 'highlight' : '';
-                    const borderClass = item.isLastInFamily ? 'family-end' : '';
-
+            sortedDates.forEach((date, index) => {
+                groups[date].sort((a, b) => a.sku.localeCompare(b.sku));
+                
+                const isLatest = index === 0;
+                const tbodyId = 'group-' + index;
+                const displayStyle = isLatest ? '' : 'display: none;';
+                const icon = isLatest ? '▼' : '▶';
+                
+                let title = index === 0 ? "ÚLTIMO ESCANEO" : "HISTÓRICO";
+                let headerRow = `<tbody class="separator-body">
+                    <tr class="separator" onclick="toggleGroup('${tbodyId}', this)">
+                        <td colspan="10">
+                            <span class="toggle-icon">${icon}</span>
+                            ------------------- ${title}: ${new Date(date).toLocaleString()} -------------------
+                        </td>
+                    </tr>
+                </tbody>`;
+                
+                table.innerHTML += headerRow;
+                
+                let tbody = `<tbody id="${tbodyId}" style="${displayStyle}">`;
+                
+                groups[date].forEach((item, rowIndex) => {
+                    const rowClass = rowIndex % 2 === 0 ? 'row-even' : 'row-odd';
+                    const diff = item.variacion;
                     let varStr = "-";
                     let varClass = "var-neutra";
                     let cajaStyle = "";
-                    
-                    const diff = item.variacion || 0;
+
                     if (diff > 0) {
                         varStr = "+" + diff.toFixed(2) + "€";
                         varClass = "var-positiva";
@@ -142,19 +109,22 @@
                         cajaStyle = "border-bottom: 2px dotted #00ff41;";
                     }
 
-                    body.innerHTML += `<tr class="${rowClass}">
-                        <td class="${borderClass}">${new Date(item.fecha).toLocaleTimeString()}</td>
-                        <td class="${borderClass}">${item.sku}</td>
-                        <td class="${borderClass}">${item.nombre}</td>
-                        <td class="${borderClass}"><span class="precio-caja" style="${cajaStyle}">${item.precioCaja}€</span></td>
-                        <td class="${borderClass}">${item.precioSobre}€</td>
-                        <td class="${borderClass} ${varClass}">${varStr}</td>
-                        <td class="${borderClass}">${item.envio}€</td>
-                        <td class="${borderClass}">${item.ev}€</td>
-                        <td class="${borderClass}">${item.total}€</td>
-                        <td class="${borderClass}"><a href="${item.link}" target="_blank">OPEN</a></td>
+                    tbody += `<tr class="${rowClass}">
+                        <td>${new Date(item.fecha).toLocaleTimeString()}</td>
+                        <td>${item.sku}</td>
+                        <td>${item.nombre}</td>
+                        <td><span class="precio-caja" style="${cajaStyle}">${item.precioCaja}€</span></td>
+                        <td>${item.precioSobre}€</td>
+                        <td class="${varClass}">${varStr}</td>
+                        <td>${item.envio}€</td>
+                        <td>${item.ev}€</td>
+                        <td>${item.total}€</td>
+                        <td><a href="${item.link}" target="_blank">OPEN</a></td>
                     </tr>`;
                 });
+                
+                tbody += `</tbody>`;
+                table.innerHTML += tbody;
             });
         }
         load();
