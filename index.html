@@ -9,12 +9,11 @@
         th { text-align: left; border-bottom: 1px solid #fff; padding: 8px; color: #aaa; text-transform: uppercase; }
         td { padding: 4px 8px; border-left: 1px solid #222; }
         
-        /* Indicadores visuales restaurados y forzados */
+        /* Tus indicadores originales restaurados */
         .highlight { color: #00ff41 !important; } 
-        .var-positiva { color: #ff4444 !important; font-weight: bold; } 
-        .var-negativa { color: #00ff41 !important; font-weight: bold; } 
+        .var-positiva { color: #ff4444; font-weight: bold; } 
+        .var-negativa { color: #00ff41; font-weight: bold; } 
         .var-neutra { color: #555; }
-        .precio-caja { display: inline-block; padding-bottom: 2px; } /* Padding vital para que se vea el subrayado punteado */
         
         .separator { background-color: #111; color: #444; font-size: 10px; text-align: center; padding: 5px; border: none; cursor: pointer; user-select: none; }
         .separator:hover { background-color: #222; color: #888; }
@@ -98,32 +97,34 @@
                 
                 groups[date].forEach((item, rowIndex) => {
                     const rowClass = rowIndex % 2 === 0 ? 'row-even' : 'row-odd';
+                    
+                    // 1. Restaurado tu resaltado en verde para sobres < 4 EUR
+                    const borderClass = item.precioSobre < 4 ? 'highlight' : '';
+                    
+                    // 2. Restaurada tu lógica original de variación (sin el subrayado punteado)
                     const diff = item.variacion;
                     let varStr = "-";
                     let varClass = "var-neutra";
-                    let cajaStyle = "";
 
                     if (diff > 0) {
                         varStr = "+" + diff.toFixed(2) + "€";
                         varClass = "var-positiva";
-                        cajaStyle = "border-bottom: 2px dotted #ff4444;";
                     } else if (diff < 0) {
                         varStr = diff.toFixed(2) + "€";
                         varClass = "var-negativa";
-                        cajaStyle = "border-bottom: 2px dotted #00ff41;";
                     }
 
                     tbody += `<tr class="${rowClass}">
-                        <td>${new Date(item.fecha).toLocaleTimeString()}</td>
-                        <td>${item.sku}</td>
-                        <td>${item.nombre}</td>
-                        <td><span class="precio-caja" style="${cajaStyle}">${item.precioCaja}€</span></td>
-                        <td>${item.precioSobre}€</td>
-                        <td class="${varClass}">${varStr}</td>
-                        <td>${item.envio}€</td>
-                        <td>${item.ev}€</td>
-                        <td>${item.total}€</td>
-                        <td><a href="${item.link}" target="_blank">OPEN</a></td>
+                        <td class="${borderClass}">${new Date(item.fecha).toLocaleTimeString()}</td>
+                        <td class="${borderClass}">${item.sku}</td>
+                        <td class="${borderClass}">${item.nombre}</td>
+                        <td class="${borderClass}">${item.precioCaja}€</td>
+                        <td class="${borderClass}">${item.precioSobre}€</td>
+                        <td class="${borderClass} ${varClass}">${varStr}</td>
+                        <td class="${borderClass}">${item.envio}€</td>
+                        <td class="${borderClass}">${item.ev}€</td>
+                        <td class="${borderClass}">${item.total}€</td>
+                        <td class="${borderClass}"><a href="${item.link}" target="_blank">OPEN</a></td>
                     </tr>`;
                 });
                 
