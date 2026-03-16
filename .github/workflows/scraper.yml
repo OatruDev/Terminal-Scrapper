@@ -2,8 +2,8 @@ name: MTG Scraper Bot
 
 on:
   schedule:
-    # 1 sola ejecución diaria a las 10:47 UTC para mantener el límite del Free Tier
-    - cron: '47 10 * * *'
+    # 1 sola ejecución diaria a las 10:48 UTC para mantener el límite del Free Tier
+    - cron: '48 10 * * *'
   workflow_dispatch:
 
 concurrency:
