@@ -5,11 +5,18 @@
     <title>CMD_MTG_TERMINAL</title>
     <style>
         body { background-color: #000; color: #ffffff; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; margin: 20px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        
+        /* Panel de Leyenda */
+        .leyenda { background-color: #111; border: 1px solid #333; padding: 10px; margin-bottom: 15px; font-size: 12px; }
+        .leyenda-titulo { color: #aaa; text-transform: uppercase; margin-bottom: 5px; font-weight: bold; }
+        .leyenda-item { display: inline-block; margin-right: 20px; }
+        .leyenda-color-verde { color: #00ff41; font-weight: bold; }
+        .leyenda-color-roja { color: #ff4444; font-weight: bold; }
+
+        table { width: 100%; border-collapse: collapse; }
         th { text-align: left; border-bottom: 1px solid #fff; padding: 8px; color: #aaa; text-transform: uppercase; }
         td { padding: 4px 8px; border-left: 1px solid #222; }
         
-        /* Tus indicadores originales restaurados */
         .highlight { color: #00ff41 !important; } 
         .var-positiva { color: #ff4444; font-weight: bold; } 
         .var-negativa { color: #00ff41; font-weight: bold; } 
@@ -42,6 +49,14 @@
 </head>
 <body>
     <h2>> MTG MARKET TERMINAL [ONLINE]</h2>
+    
+    <div class="leyenda">
+        <div class="leyenda-titulo">[ INDICADORES DEL SISTEMA ]</div>
+        <div class="leyenda-item"><span class="leyenda-color-verde">TEXTO VERDE:</span> Oportunidad. Precio del sobre inferior a 4.00€.</div>
+        <div class="leyenda-item"><span class="leyenda-color-roja">VAR. ROJA:</span> Tendencia Alcista. El precio ha subido respecto al escaneo anterior.</div>
+        <div class="leyenda-item"><span class="leyenda-color-verde">VAR. VERDE:</span> Tendencia Bajista. El precio ha bajado respecto al escaneo anterior.</div>
+    </div>
+
     <div class="table-container">
         <table id="log-table">
             <tr class="header-row">
@@ -98,10 +113,8 @@
                 groups[date].forEach((item, rowIndex) => {
                     const rowClass = rowIndex % 2 === 0 ? 'row-even' : 'row-odd';
                     
-                    // 1. Restaurado tu resaltado en verde para sobres < 4 EUR
                     const borderClass = item.precioSobre < 4 ? 'highlight' : '';
                     
-                    // 2. Restaurada tu lógica original de variación (sin el subrayado punteado)
                     const diff = item.variacion;
                     let varStr = "-";
                     let varClass = "var-neutra";
