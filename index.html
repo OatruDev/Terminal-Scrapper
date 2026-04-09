@@ -4,16 +4,10 @@
     <meta charset="UTF-8">
     <title>CMD_MTG_TERMINAL</title>
     <style>
-        body { background-color: #000; color: #ffffff; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; margin: 20px; }
+        body { background-color: #000; color: #ffffff; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; margin: 20px; padding-bottom: 50px; }
         
-        /* Panel de Leyenda */
-        .leyenda { background-color: #111; border: 1px solid #333; padding: 10px; margin-bottom: 15px; font-size: 12px; }
-        .leyenda-titulo { color: #aaa; text-transform: uppercase; margin-bottom: 5px; font-weight: bold; }
-        .leyenda-item { display: inline-block; margin-right: 20px; }
-        .leyenda-color-verde { color: #00ff41; font-weight: bold; }
-        .leyenda-color-roja { color: #ff4444; font-weight: bold; }
-
-        table { width: 100%; border-collapse: collapse; }
+        /* Estilos de Tabla Principal */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
         th { text-align: left; border-bottom: 1px solid #fff; padding: 8px; color: #aaa; text-transform: uppercase; }
         td { padding: 4px 8px; border-left: 1px solid #222; }
         
@@ -30,8 +24,22 @@
         a:hover { background: #fff; color: #000; }
         .row-even { background-color: #0a0a0a; }
         .row-odd { background-color: #000000; }
-        .table-container { border: 1px solid #333; }
+        .table-container { border: 1px solid #333; margin-bottom: 30px; }
         .header-row { background-color: #1a1a1a; }
+
+        /* SEPARADOR VISUAL DE GRUPOS DE PRODUCTOS */
+        tr.group-divider td { border-top: 1px solid #666; }
+
+        /* Estilos de Tabla de Leyenda (Inferior) */
+        .bottom-legend { max-width: 600px; margin-top: 30px; border: 1px solid #333; padding: 15px; background-color: #0a0a0a; }
+        .bottom-legend h3 { margin-top: 0; color: #aaa; font-size: 14px; border-bottom: 1px solid #333; padding-bottom: 5px; }
+        .bottom-legend p { font-size: 12px; color: #888; margin-bottom: 15px; }
+        .bottom-legend strong { color: #fff; }
+        .legend-table { width: 100%; border: none; margin-top: 0; }
+        .legend-table th { border-bottom: 1px solid #333; padding: 4px 8px; color: #888; text-align: left;}
+        .legend-table td { border-left: none; border-bottom: 1px solid #111; padding: 4px 8px; color: #ccc; }
+        .legend-table tr:hover td { background-color: #111; }
+        .code-col { color: #00ff41 !important; font-weight: bold; width: 30%; }
     </style>
     <script>
         function toggleGroup(id, el) {
@@ -50,13 +58,6 @@
 <body>
     <h2>> MTG MARKET TERMINAL [ONLINE]</h2>
     
-    <div class="leyenda">
-        <div class="leyenda-titulo">[ INDICADORES DEL SISTEMA ]</div>
-        <div class="leyenda-item"><span class="leyenda-color-verde">TEXTO VERDE:</span> Oportunidad. Precio del sobre inferior a 4.00€.</div>
-        <div class="leyenda-item"><span class="leyenda-color-roja">VAR. ROJA:</span> Tendencia Alcista. El precio ha subido respecto al escaneo anterior.</div>
-        <div class="leyenda-item"><span class="leyenda-color-verde">VAR. VERDE:</span> Tendencia Bajista. El precio ha bajado respecto al escaneo anterior.</div>
-    </div>
-
     <div class="table-container">
         <table id="log-table">
             <tr class="header-row">
@@ -71,6 +72,28 @@
                 <th>TOTAL</th>
                 <th>LINK</th>
             </tr>
+        </table>
+    </div>
+
+    <div class="bottom-legend">
+        <h3>[ NOMENCLATURA DEL SISTEMA ]</h3>
+        <p>Estructura estándar de SKU: <strong>[SET] - [TIPO] - [TIENDA]</strong></p>
+        <table class="legend-table">
+            <tr>
+                <th>CÓDIGO</th>
+                <th>TIPO DE PRODUCTO</th>
+            </tr>
+            <tr><td class="code-col">DBOOB</td><td>Draft BOOster Box</td></tr>
+            <tr><td class="code-col">PBOOB</td><td>Play BOOster Box</td></tr>
+            <tr><td class="code-col">SBOOB</td><td>Set BOOster Box</td></tr>
+            <tr><td class="code-col">DBOOP</td><td>Draft BOOster Pack (Sobre)</td></tr>
+            <tr><td class="code-col">PBOOP</td><td>Play BOOster Pack (Sobre)</td></tr>
+            <tr><td class="code-col">SBOOP</td><td>Set BOOster Pack (Sobre)</td></tr>
+            <tr><td class="code-col">JUMP</td><td>Jumpstart Box</td></tr>
+            <tr><td class="code-col">BUNDLE</td><td>Bundle / Fat Pack</td></tr>
+            <tr><td class="code-col">PRER</td><td>Prerelease Pack</td></tr>
+            <tr><td class="code-col">DRAFT</td><td>Draft Night / Kit</td></tr>
+            <tr><td class="code-col">TEAM</td><td>Turtle Team Up / Theme Display</td></tr>
         </table>
     </div>
 
@@ -110,8 +133,20 @@
                 
                 let tbody = `<tbody id="${tbodyId}" style="${displayStyle}">`;
                 
+                let prevPrefix = "";
+
                 groups[date].forEach((item, rowIndex) => {
-                    const rowClass = rowIndex % 2 === 0 ? 'row-even' : 'row-odd';
+                    // LÓGICA DE AGRUPACIÓN: Detecta si cambia la colección+tipo (ej. de ECL-PBOOB a ECL-PBOOP)
+                    const parts = item.sku.split('-');
+                    let currentPrefix = parts.length >= 2 ? parts[0] + '-' + parts[1] : item.sku;
+                    
+                    let dividerClass = "";
+                    if (rowIndex > 0 && currentPrefix !== prevPrefix) {
+                        dividerClass = " group-divider";
+                    }
+                    prevPrefix = currentPrefix;
+
+                    const rowClass = (rowIndex % 2 === 0 ? 'row-even' : 'row-odd') + dividerClass;
                     
                     const borderClass = item.precioSobre < 4 ? 'highlight' : '';
                     
