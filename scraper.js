@@ -26,10 +26,10 @@ const ESTRATEGIAS = {
         tipo: 'amigable',
         costoEnvio: (precio) => precio >= 50 ? 0 : 6.00,
         extraerPrecio: ($) => {
-            // Selector ultra-específico de Shopify Dawn Theme para evitar leer el MSRP
-            let p = $('.price__sale .price-item--sale').first().text().trim();
-            if (!p) p = $('.price__regular .price-item--regular').first().text().trim();
-            return p;
+            // Selectores profundos para Shopify
+            return $('.price-item--sale').first().text().trim() || 
+                   $('.price__last .price-item').first().text().trim() ||
+                   $('.price-item--regular').first().text().trim();
         }
     },
     'manavortex': {
@@ -54,6 +54,16 @@ const ESTRATEGIAS = {
         tipo: 'amigable',
         costoEnvio: () => 9.95,
         extraerPrecio: ($) => $('meta[itemprop="price"]').attr('content') || $('.price').first().text()
+    },
+    'industria61': {
+        tipo: 'amigable',
+        costoEnvio: (precio) => precio >= 60 ? 0 : 4.95, // Envío gratuito orientativo >60€
+        extraerPrecio: ($) => {
+            // Estructura clásica de WooCommerce
+            return $('p.price ins .woocommerce-Price-amount bdi').first().text() || 
+                   $('p.price .woocommerce-Price-amount bdi').first().text() ||
+                   $('meta[property="product:price:amount"]').attr('content');
+        }
     }
 };
 
@@ -196,7 +206,7 @@ async function run() {
                 precioCaja = estrategia.ajusteExtra(precioCaja);
             }
 
-            if (precioCaja < 10 || precioCaja > 1000) {
+            if (precioCaja < 1 || precioCaja > 1500) { // Límite inferior bajado a 1€ para acomodar sobres sueltos
                 console.log(`[!] Precio anómalo (${precioCaja}€) ignorado en ${item.sku}.`);
                 continue;
             }
@@ -217,6 +227,7 @@ async function run() {
         }
     }
     
-    if (nuevosDatos) fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-1000), null, 2));
+    // Retención ampliada a 2000 para no perder datos con el crecimiento de URLs
+    if (nuevosDatos) fs.writeFileSync(DB_PATH, JSON.stringify(db.slice(-2000), null, 2));
 }
 run();
