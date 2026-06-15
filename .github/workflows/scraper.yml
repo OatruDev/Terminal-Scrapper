@@ -1,9 +1,9 @@
-name: MTG Scraper Bot
+name: MTG Scraper Bot v3
 
 on:
   schedule:
-    # 1 sola ejecución diaria a las 10:48 UTC para mantener el límite del Free Tier
     - cron: '48 10 * * *'
+  deployment_status:
   workflow_dispatch:
 
 concurrency:
@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   scrape_and_save:
+    if: github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -31,12 +32,13 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Ejecutar Scraper
+      - name: Ejecutar Motor MTG
         env:
           SCRAPER_API_KEY: ${{ secrets.SCRAPER_API_KEY }}
-        run: node scraper.js
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+        run: node mtg_scraper.js
 
-      - name: Guardar datos (Commit y Push)
+      - name: Guardar datos en GitHub
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -45,7 +47,7 @@ jobs:
           if git diff-index --quiet HEAD --; then
             echo "Sin cambios en los precios. Se omite el commit."
           else
-            git commit -m "[BOT] Actualización automática de precios MTG"
+            git commit -m "[BOT] Actualización de precios MTG v3.0"
             git pull --rebase --autostash origin main
             git push origin main
           fi
