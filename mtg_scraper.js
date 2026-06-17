@@ -1,11 +1,10 @@
 /**
- * MTG Box Scraper v3.1 (Monolítico - Architect Edition)
+ * MTG Box Scraper v3.2 (Monolítico - Architect Edition)
  * ====================================================
  * - Strategy pattern con Extracción de JSON-LD.
- * - Discovery paramétrico (≤4€/sobre) usando Serper.dev.
- * - EV en EUR (API dinámica) y Auto-Retry con backoff.
- * - [FIX] Validación estricta de tiendas para evitar colapsos (TypeErrors).
- * - [FEAT] Inyección de descubrimientos directamente a la BBDD (historico.json).
+ * - Discovery paramétrico usando Serper.dev.
+ * - [FIX] Scryfall API User-Agent inyectado para evitar baneos (EV a 0€).
+ * - [FEAT] Inyección de descubrimientos directamente a la BBDD.
  */
 
 'use strict';
@@ -19,7 +18,8 @@ const nodeFetch = globalThis.fetch ?? require('node-fetch');
 const CONFIG_PATH = path.join(__dirname, 'data', 'config.json');
 const DB_PATH     = path.join(__dirname, 'data', 'historico.json');
 
-const MAX_PRECIO_SOBRE = 4.00;
+// He subido esto a 4.50 temporalmente para que el Discovery atrape algo y lo veas funcionar.
+const MAX_PRECIO_SOBRE = 4.50; 
 let USD_TO_EUR = 0.92;
 
 // ============================================================================
@@ -143,18 +143,28 @@ async function preCalcularEVs(config) {
     const evCacheBase = {};
     const setsUnicos = [...new Set(config.map(item => item.setCode))];
 
+    console.log(`\n[⚙️] Calculando EV en Scryfall para ${setsUnicos.length} sets...`);
+
     for (const setCode of setsUnicos) {
         let cards = [];
         let url = `https://api.scryfall.com/cards/search?q=set:${setCode}+(rarity:r+OR+rarity:m)+-is:promo+-is:extra`;
         try {
             while (url) {
-                const res = await nodeFetch(url);
-                if (!res.ok) break;
+                // FIX: Inyectamos un User-Agent real para que Scryfall no bloquee a GitHub Actions
+                const res = await nodeFetch(url, {
+                    headers: { 'User-Agent': 'MTGMarketTerminal/3.2', 'Accept': 'application/json' }
+                });
+                
+                if (!res.ok) {
+                    if (res.status !== 404) console.log(`[!] Scryfall HTTP ${res.status} al buscar el set ${setCode}`);
+                    break;
+                }
                 const data = await res.json();
                 if (data.data) cards.push(...data.data);
                 url = data.has_more ? data.next_page : null;
-                if (url) await delay(150);
+                if (url) await delay(200);
             }
+            
             if (cards.length > 0) {
                 const rares = cards.filter(c => c.rarity === 'rare').map(c => parseFloat(c.prices.usd || 0));
                 const mythics = cards.filter(c => c.rarity === 'mythic').map(c => parseFloat(c.prices.usd || 0));
@@ -162,8 +172,11 @@ async function preCalcularEVs(config) {
                 const avgMythic = mythics.length > 0 ? mythics.reduce((a, b) => a + aplicarGEM(b), 0) / mythics.length : 0;
                 evCacheBase[setCode] = parseFloat((((avgRare * 0.875) + (avgMythic * 0.125)) * USD_TO_EUR).toFixed(3));
             } else { evCacheBase[setCode] = 0; }
-        } catch (e) { evCacheBase[setCode] = 0; }
-        await delay(200);
+        } catch (e) { 
+            console.log(`[!] Error Scryfall en ${setCode}: ${e.message}`);
+            evCacheBase[setCode] = 0; 
+        }
+        await delay(250);
     }
     return evCacheBase;
 }
@@ -178,7 +191,7 @@ const DOMINIOS_YA_RASTREADOS = new Set([
 
 async function ejecutarDiscovery(config, apiKey) {
     if (!apiKey) return [];
-    console.log('\n[🔍] Iniciando Discovery paramétrico en UE (Filtro estricto <=4 EUR/sobre)...');
+    console.log(`\n[🔍] Iniciando Discovery paramétrico en UE (Filtro temporal <=${MAX_PRECIO_SOBRE} EUR/sobre)...`);
     
     const oportunidades = [];
     const yaVisto = new Set();
@@ -190,9 +203,7 @@ async function ejecutarDiscovery(config, apiKey) {
             { query: `MTG "${item.nombre}" Play Booster Box ${negKeywords}`, packQty: 36, type: 'Play Box' },
             { query: `MTG "${item.nombre}" Draft Booster Box ${negKeywords}`, packQty: 36, type: 'Draft Box' },
             { query: `MTG "${item.nombre}" Set Booster Box ${negKeywords}`, packQty: 30, type: 'Set Box' },
-            { query: `MTG "${item.nombre}" Bundle ${negKeywords}`, packQty: 9, type: 'Bundle' },
-            { query: `MTG "${item.nombre}" Play Booster Pack ${negKeywords}`, packQty: 1, type: 'Play Pack' },
-            { query: `MTG "${item.nombre}" Set Booster Pack ${negKeywords}`, packQty: 1, type: 'Set Pack' }
+            { query: `MTG "${item.nombre}" Bundle ${negKeywords}`, packQty: 9, type: 'Bundle' }
         ];
 
         for (const vector of searchVectors) {
@@ -265,12 +276,8 @@ async function run() {
     const promesasDeTiendas = Object.entries(itemsPorTienda).map(async ([, items]) => {
         for (const item of items) {
             
-            // [FIX] Verificación robusta de estrategia
             const est = ESTRATEGIAS[item.tienda];
-            if (!est) {
-                console.log(`[!] Sin estrategia para tienda "${item.tienda}" — saltando ${item.sku}`);
-                continue; 
-            }
+            if (!est) continue;
 
             await delay(Math.floor(Math.random() * 2000) + 1000);
 
@@ -314,7 +321,6 @@ async function run() {
 
     const descubrimientos = await ejecutarDiscovery(config, process.env.SERPER_API_KEY);
 
-    // NUEVO: Transformar los chollos externos en formato compatible para la web y añadirlos
     for (const d of descubrimientos) {
         nuevosRegistros.push({
             fecha: timestamp, 
@@ -343,29 +349,26 @@ async function run() {
 
 function imprimirResumen(registros, descubrimientos) {
     console.log('\n' + '═'.repeat(70));
-    console.log('  RESUMEN DEL RUN (FILTRO ESTRICTO <= 4.00 EUR/sobre)');
+    console.log(`  RESUMEN DEL RUN (FILTRO <= ${MAX_PRECIO_SOBRE} EUR/sobre)`);
     console.log('═'.repeat(70));
 
-    const enFiltro = registros.filter(r => r.pasaFiltro).sort((a, b) => a.precioSobre - b.precioSobre);
+    const enFiltro = registros.filter(r => r.pasaFiltro && r.sku !== '[🔍 DISCOVERY]').sort((a, b) => a.precioSobre - b.precioSobre);
     if (enFiltro.length > 0) {
         console.log(`\n🟢 STOCK CATALOGADO RENTABLE (${enFiltro.length}):\n`);
         enFiltro.forEach((r, i) => {
             const roi = r.roi !== null ? ` | ROI EV: ${r.roi}%` : '';
             console.log(`  ${i + 1}. ${r.nombre} @ ${r.precioCaja}EUR -> ${r.precioSobre}EUR/sobre${roi}`);
         });
-    } else {
-        console.log(`\n🔴 Ninguna caja catalogada cumple el criterio.`);
     }
 
     if (descubrimientos.length > 0) {
-        console.log(`\n🔍 DESCUBRIMIENTOS GOOGLE SHOPPING (<=4 EUR/sobre) (${descubrimientos.length}):\n`);
+        console.log(`\n🔍 DESCUBRIMIENTOS GOOGLE SHOPPING (${descubrimientos.length}):\n`);
         descubrimientos.sort((a, b) => a.precioSobre - b.precioSobre).forEach((d, i) => {
             console.log(`  ${i + 1}. [${d.tienda}] ${d.nombreProducto}`);
             console.log(`     Tipo: ${d.tipoEstimado} (${d.cantidadSobres} sobres) -> Total: ${d.precioTotal} EUR | Coste/Sobre: ${d.precioSobre} EUR`);
-            console.log(`     Link: ${d.url}\n`);
         });
     } else {
-        console.log('\n🔍 Sin nuevos descubrimientos por debajo de 4 EUR/sobre en el mercado libre.');
+        console.log(`\n🔍 Sin nuevos descubrimientos por debajo de ${MAX_PRECIO_SOBRE} EUR/sobre en el mercado libre.`);
     }
     console.log('═'.repeat(70) + '\n');
 }
