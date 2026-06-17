@@ -5,6 +5,7 @@
  * - Discovery paramétrico (≤4€/sobre) usando Serper.dev.
  * - EV en EUR (API dinámica) y Auto-Retry con backoff.
  * - [FIX] Validación estricta de tiendas para evitar colapsos (TypeErrors).
+ * - [FEAT] Inyección de descubrimientos directamente a la BBDD (historico.json).
  */
 
 'use strict';
@@ -312,6 +313,24 @@ async function run() {
     await Promise.all(promesasDeTiendas);
 
     const descubrimientos = await ejecutarDiscovery(config, process.env.SERPER_API_KEY);
+
+    // NUEVO: Transformar los chollos externos en formato compatible para la web y añadirlos
+    for (const d of descubrimientos) {
+        nuevosRegistros.push({
+            fecha: timestamp, 
+            sku: `[🔍 DISCOVERY]`, 
+            nombre: `⚠️ ${d.nombreProducto.substring(0, 45)}...`, 
+            precioCaja: d.precioTotal, 
+            precioSobre: d.precioSobre,
+            variacion: 0,
+            ev: "???", 
+            roi: null,
+            envio: "?", 
+            total: d.precioTotal, 
+            pasaFiltro: true, 
+            link: d.url
+        });
+    }
 
     if (nuevosRegistros.length > 0) {
         db.push(...nuevosRegistros);
