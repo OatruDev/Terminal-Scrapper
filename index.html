@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>CMD_MTG_TERMINAL</title>
+    <style>
+        body { background-color: #000; color: #ffffff; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; margin: 20px; padding-bottom: 50px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { text-align: left; border-bottom: 1px solid #fff; padding: 8px; color: #aaa; text-transform: uppercase; }
+        td { padding: 4px 8px; border-left: 1px solid #222; }
+        .highlight { color: #00ff41 !important; } 
+        .var-positiva { color: #ff4444; font-weight: bold; } 
+        .var-negativa { color: #00ff41; font-weight: bold; } 
+        .var-neutra { color: #555; }
+        .separator { background-color: #111; color: #444; font-size: 10px; text-align: center; padding: 5px; border: none; cursor: pointer; user-select: none; }
+        .separator:hover { background-color: #222; color: #888; }
+        .toggle-icon { display: inline-block; width: 20px; color: #00ff41; font-weight: bold;}
+        a { color: inherit; text-decoration: none; border: 1px solid #333; padding: 0 4px; }
+        a:hover { background: #fff; color: #000; }
+        .row-even { background-color: #0a0a0a; }
+        .row-odd { background-color: #000000; }
+        .table-container { border: 1px solid #333; margin-bottom: 30px; }
+        .header-row { background-color: #1a1a1a; }
+        tr.group-divider td { border-top: 1px solid #666; }
+        .bottom-legend { max-width: 600px; margin-top: 30px; border: 1px solid #333; padding: 15px; background-color: #0a0a0a; }
+        .bottom-legend h3 { margin-top: 0; color: #aaa; font-size: 14px; border-bottom: 1px solid #333; padding-bottom: 5px; }
+        .bottom-legend p { font-size: 12px; color: #888; margin-bottom: 15px; }
+        .bottom-legend strong { color: #fff; }
+        .legend-table { width: 100%; border: none; margin-top: 0; }
+        .legend-table th { border-bottom: 1px solid #333; padding: 4px 8px; color: #888; text-align: left;}
+        .legend-table td { border-left: none; border-bottom: 1px solid #111; padding: 4px 8px; color: #ccc; }
+        .legend-table tr:hover td { background-color: #111; }
+        .code-col { color: #00ff41 !important; font-weight: bold; width: 30%; }
+        .error-msg { color: #ff4444; text-align: center; padding: 20px; font-weight: bold; letter-spacing: 1px; }
+    </style>
+    <script>
+        function toggleGroup(id, el) {
+            const tbody = document.getElementById(id);
+            const iconSpan = el.querySelector('.toggle-icon');
+            if (tbody.style.display === 'none') { tbody.style.display = ''; iconSpan.innerText = '▼'; } 
+            else { tbody.style.display = 'none'; iconSpan.innerText = '▶'; }
+        }
+    </script>
+</head>
+<body>
+    <h2>> MTG MARKET TERMINAL [ONLINE]</h2>
+    
+    <div class="table-container">
+        <table id="log-table">
+            <tr class="header-row">
+                <th>TIMESTAMP</th>
+                <th>SKU</th>
+                <th>PRODUCTO</th>
+                <th>CAJA</th>
+                <th>SOBRE</th>
+                <th>VAR.</th>
+                <th>ENVIO</th>
+                <th>EV_EU</th>
+                <th>TOTAL</th>
+                <th>LINK</th>
+            </tr>
+        </table>
+    </div>
+
+    <div class="bottom-legend">
+        <h3>[ NOMENCLATURA DEL SISTEMA ]</h3>
+        <p>Estructura estándar de SKU: <strong>[SET] - [TIPO] - [TIENDA]</strong></p>
+        <table class="legend-table">
+            <tr><th>CÓDIGO</th><th>TIPO DE PRODUCTO</th></tr>
+            <tr><td class="code-col">DBOOB</td><td>Draft BOOster Box</td></tr>
+            <tr><td class="code-col">PBOOB</td><td>Play BOOster Box</td></tr>
+            <tr><td class="code-col">SBOOB</td><td>Set BOOster Box</td></tr>
+            <tr><td class="code-col">DBOOP</td><td>Draft BOOster Pack (Sobre)</td></tr>
+            <tr><td class="code-col">PBOOP</td><td>Play BOOster Pack (Sobre)</td></tr>
+            <tr><td class="code-col">SBOOP</td><td>Set BOOster Pack (Sobre)</td></tr>
+            <tr><td class="code-col">JUMP</td><td>Jumpstart Box</td></tr>
+            <tr><td class="code-col">BUNDLE</td><td>Bundle / Fat Pack</td></tr>
+            <tr><td class="code-col">PRER</td><td>Prerelease Pack</td></tr>
+            <tr><td class="code-col">DRAFT</td><td>Draft Night / Kit</td></tr>
+            <tr><td class="code-col">TEAM</td><td>Turtle Team Up / Theme Display</td></tr>
+        </table>
+    </div>
+
+    <script>
+        async function load() {
+            const table = document.getElementById('log-table');
+            try {
+                // FIX: Añadida marca de tiempo dinámica para reventar la caché de Vercel/Navegador
+                const res = await fetch('data/historico.json?nocache=' + new Date().getTime());
+                
+                if (!res.ok) throw new Error("Error HTTP: " + res.status);
+                
+                const data = await res.json();
+                
+                // FIX: Mensaje visual si el archivo está vacío en lugar de dejar la pantalla en negro
+                if (!data || data.length === 0) {
+                    table.innerHTML += `<tr><td colspan="10" class="error-msg">[!] ARCHIVO DE DATOS VACÍO. EJECUTA EL BOT EN GITHUB PARA POBLAR LA BASE DE DATOS.</td></tr>`;
+                    return;
+                }
+                
+                const groups = {};
+                data.forEach(item => {
+                    if (!groups[item.fecha]) groups[item.fecha] = [];
+                    groups[item.fecha].push(item);
+                });
+
+                const sortedDates = Object.keys(groups).sort((a, b) => new Date(b) - new Date(a));
+
+                sortedDates.forEach((date, index) => {
+                    groups[date].sort((a, b) => a.sku.localeCompare(b.sku));
+                    
+                    const isLatest = index === 0;
+                    const tbodyId = 'group-' + index;
+                    const displayStyle = isLatest ? '' : 'display: none;';
+                    const icon = isLatest ? '▼' : '▶';
+                    
+                    let title = index === 0 ? "ÚLTIMO ESCANEO" : "HISTÓRICO";
+                    let headerRow = `<tbody class="separator-body">
+                        <tr class="separator" onclick="toggleGroup('${tbodyId}', this)">
+                            <td colspan="10"><span class="toggle-icon">${icon}</span> ------------------- ${title}: ${new Date(date).toLocaleString()} -------------------</td>
+                        </tr>
+                    </tbody>`;
+                    table.innerHTML += headerRow;
+                    
+                    let tbody = `<tbody id="${tbodyId}" style="${displayStyle}">`;
+                    let prevPrefix = "";
+
+                    groups[date].forEach((item, rowIndex) => {
+                        const parts = item.sku.split('-');
+                        let currentPrefix = parts.length >= 2 ? parts[0] + '-' + parts[1] : item.sku;
+                        
+                        let dividerClass = "";
+                        if (rowIndex > 0 && currentPrefix !== prevPrefix) dividerClass = " group-divider";
+                        prevPrefix = currentPrefix;
+
+                        const rowClass = (rowIndex % 2 === 0 ? 'row-even' : 'row-odd') + dividerClass;
+                        const borderClass = item.precioSobre <= 4 ? 'highlight' : '';
+                        
+                        const diff = item.variacion || 0;
+                        let varStr = "-";
+                        let varClass = "var-neutra";
+                        if (diff > 0) { varStr = "+" + diff.toFixed(2) + "€"; varClass = "var-positiva"; } 
+                        else if (diff < 0) { varStr = diff.toFixed(2) + "€"; varClass = "var-negativa"; }
+
+                        tbody += `<tr class="${rowClass}">
+                            <td class="${borderClass}">${new Date(item.fecha).toLocaleTimeString()}</td>
+                            <td class="${borderClass}">${item.sku}</td>
+                            <td class="${borderClass}">${item.nombre}</td>
+                            <td class="${borderClass}">${item.precioCaja}€</td>
+                            <td class="${borderClass}">${item.precioSobre}€</td>
+                            <td class="${borderClass} ${varClass}">${varStr}</td>
+                            <td class="${borderClass}">${item.envio}€</td>
+                            <td class="${borderClass}">${item.ev}€</td>
+                            <td class="${borderClass}">${item.total}€</td>
+                            <td class="${borderClass}"><a href="${item.link}" target="_blank">OPEN</a></td>
+                        </tr>`;
+                    });
+                    tbody += `</tbody>`;
+                    table.innerHTML += tbody;
+                });
+            } catch (e) { 
+                table.innerHTML += `<tr><td colspan="10" class="error-msg">[X] ERROR DE CONEXIÓN: NO SE PUDO LEER EL ARCHIVO DE DATOS. (${e.message})</td></tr>`;
+            }
+        }
+        load();
+    </script>
+</body>
+</html>
