@@ -1,6 +1,12 @@
 /**
- * MTG Box Scraper v3.0 (Monolítico - Architect Edition)
+ * MTG Box Scraper v3.1 (Monolítico - Architect Edition)
+ * ====================================================
+ * - Strategy pattern con Extracción de JSON-LD.
+ * - Discovery paramétrico (≤4€/sobre) usando Serper.dev.
+ * - EV en EUR (API dinámica) y Auto-Retry con backoff.
+ * - [FIX] Validación estricta de tiendas para evitar colapsos (TypeErrors).
  */
+
 'use strict';
 
 const cheerio = require('cheerio');
@@ -15,6 +21,9 @@ const DB_PATH     = path.join(__dirname, 'data', 'historico.json');
 const MAX_PRECIO_SOBRE = 4.00;
 let USD_TO_EUR = 0.92;
 
+// ============================================================================
+// 1. EXTRACCIÓN SEMÁNTICA (JSON-LD)
+// ============================================================================
 function getPriceFromJsonLd($) {
     let extractedPrice = null;
     $('script[type="application/ld+json"]').each((_, el) => {
@@ -36,15 +45,46 @@ function getPriceFromJsonLd($) {
     return extractedPrice;
 }
 
+// ============================================================================
+// 2. DICCIONARIO DE ESTRATEGIAS
+// ============================================================================
 const ESTRATEGIAS = {
-    'games-island': { tipo: 'hostil', costoEnvio: () => 15.00, extraerPrecio: ($) => getPriceFromJsonLd($) || $('meta[property="product:price:amount"]').attr('content') || $('.product-detail-price').first().text(), ajusteExtra: (precio) => parseFloat((precio / 1.19 * 1.21).toFixed(2)) },
-    'lichcards': { tipo: 'amigable', costoEnvio: (precio) => precio >= 50 ? 0 : 6.00, extraerPrecio: ($) => getPriceFromJsonLd($) || $('.price-item--sale').first().text() || $('.price-item--regular').first().text() },
-    'manavortex': { tipo: 'amigable', costoEnvio: () => 5.95, extraerPrecio: ($) => getPriceFromJsonLd($) || $('.summary.entry-summary .price').first().text() },
-    'magicbarcelona': { tipo: 'amigable', costoEnvio: () => 5.95, extraerPrecio: ($) => getPriceFromJsonLd($) || $('.summary.entry-summary .price').first().text() },
-    'bazaarofmagic': { tipo: 'amigable', costoEnvio: () => 9.95, extraerPrecio: ($) => getPriceFromJsonLd($) || $('meta[itemprop="price"]').attr('content') || $('.price').first().text() },
-    'industria61': { tipo: 'amigable', costoEnvio: (precio) => precio >= 60 ? 0 : 4.95, extraerPrecio: ($) => getPriceFromJsonLd($) || $('p.price ins .woocommerce-Price-amount bdi').first().text() || $('p.price .woocommerce-Price-amount bdi').first().text() }
+    'games-island': {
+        tipo: 'hostil',
+        costoEnvio: () => 15.00,
+        extraerPrecio: ($) => getPriceFromJsonLd($) || $('meta[property="product:price:amount"]').attr('content') || $('.product-detail-price').first().text(),
+        ajusteExtra: (precio) => parseFloat((precio / 1.19 * 1.21).toFixed(2))
+    },
+    'lichcards': {
+        tipo: 'amigable',
+        costoEnvio: (precio) => precio >= 50 ? 0 : 6.00,
+        extraerPrecio: ($) => getPriceFromJsonLd($) || $('.price-item--sale').first().text() || $('.price-item--regular').first().text()
+    },
+    'manavortex': {
+        tipo: 'amigable',
+        costoEnvio: () => 5.95,
+        extraerPrecio: ($) => getPriceFromJsonLd($) || $('.summary.entry-summary .price').first().text()
+    },
+    'magicbarcelona': {
+        tipo: 'amigable',
+        costoEnvio: () => 5.95,
+        extraerPrecio: ($) => getPriceFromJsonLd($) || $('.summary.entry-summary .price').first().text()
+    },
+    'bazaarofmagic': {
+        tipo: 'amigable',
+        costoEnvio: () => 9.95,
+        extraerPrecio: ($) => getPriceFromJsonLd($) || $('meta[itemprop="price"]').attr('content') || $('.price').first().text()
+    },
+    'industria61': {
+        tipo: 'amigable',
+        costoEnvio: (precio) => precio >= 60 ? 0 : 4.95,
+        extraerPrecio: ($) => getPriceFromJsonLd($) || $('p.price ins .woocommerce-Price-amount bdi').first().text() || $('p.price .woocommerce-Price-amount bdi').first().text()
+    }
 };
 
+// ============================================================================
+// 3. UTILIDADES DE RED Y SISTEMA
+// ============================================================================
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 function limpiarPrecio(rawPrice) {
@@ -56,7 +96,12 @@ function limpiarPrecio(rawPrice) {
 
 function getStealthHeaders(tipo) {
     if (tipo === 'hostil') {
-        return { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8', 'Accept-Language': 'es-ES,es;q=0.9', 'upgrade-insecure-requests': '1' };
+        return {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+            'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8',
+            'upgrade-insecure-requests': '1'
+        };
     }
     return { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Accept': 'text/html' };
 }
@@ -73,10 +118,16 @@ async function fetchConReintentos(url, opciones, sku, maxReintentos = 2) {
     return null;
 }
 
+// ============================================================================
+// 4. MOTOR FINANCIERO (SCRYFALL EV)
+// ============================================================================
 async function actualizarTipoCambio() {
     try {
         const res = await nodeFetch('https://open.er-api.com/v6/latest/USD', { timeout: 5000 });
-        if (res.ok) { const data = await res.json(); if (data?.rates?.EUR > 0) USD_TO_EUR = data.rates.EUR; }
+        if (res.ok) {
+            const data = await res.json();
+            if (data?.rates?.EUR > 0) USD_TO_EUR = data.rates.EUR;
+        }
     } catch (e) { }
 }
 
@@ -90,6 +141,7 @@ function aplicarGEM(precioUsd) {
 async function preCalcularEVs(config) {
     const evCacheBase = {};
     const setsUnicos = [...new Set(config.map(item => item.setCode))];
+
     for (const setCode of setsUnicos) {
         let cards = [];
         let url = `https://api.scryfall.com/cards/search?q=set:${setCode}+(rarity:r+OR+rarity:m)+-is:promo+-is:extra`;
@@ -115,11 +167,18 @@ async function preCalcularEVs(config) {
     return evCacheBase;
 }
 
-const DOMINIOS_YA_RASTREADOS = new Set(['games-island.eu', 'lichcards.nl', 'manavortex.es', 'magicbarcelona.net', 'bazaarofmagic.eu', 'industria61.com', 'amazon.es', 'amazon.de', 'amazon.fr', 'amazon.it', 'amazon.nl', 'ebay.es', 'ebay.de', 'cardmarket.com']);
+// ============================================================================
+// 5. MÓDULO DE DISCOVERY PARAMÉTRICO
+// ============================================================================
+const DOMINIOS_YA_RASTREADOS = new Set([
+    'games-island.eu', 'lichcards.nl', 'manavortex.es', 'magicbarcelona.net', 'bazaarofmagic.eu', 'industria61.com',
+    'amazon.es', 'amazon.de', 'amazon.fr', 'amazon.it', 'amazon.nl', 'ebay.es', 'ebay.de', 'cardmarket.com',
+]);
 
 async function ejecutarDiscovery(config, apiKey) {
     if (!apiKey) return [];
     console.log('\n[🔍] Iniciando Discovery paramétrico en UE (Filtro estricto <=4 EUR/sobre)...');
+    
     const oportunidades = [];
     const yaVisto = new Set();
     const setsUnicos = [...new Map(config.map(item => [item.setCode, item])).values()];
@@ -142,6 +201,7 @@ async function ejecutarDiscovery(config, apiKey) {
                     headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ q: vector.query, gl: 'es' })
                 });
+                
                 if (!res.ok) continue;
                 const data = await res.json();
                 const resultados = data.shopping || [];
@@ -158,9 +218,18 @@ async function ejecutarDiscovery(config, apiKey) {
                     if (precio < 1 || precio > 1500) continue;
 
                     const precioSobre = parseFloat((precio * Math.pow(vector.packQty, -1)).toFixed(2));
+                    
                     if (precioSobre <= MAX_PRECIO_SOBRE) {
-                        oportunidades.push({ tienda: dominio, nombreProducto: r.title, tipoEstimado: vector.type, url: r.link, precioTotal: precio, precioSobre: precioSobre, cantidadSobres: vector.packQty });
-                        console.log(`[🎯] CHOLLO DISCOVERY: [${dominio}] ${r.title} — ${precio} EUR / ${vector.packQty} = ${precioSobre} EUR/sobre`);
+                        oportunidades.push({
+                            tienda: dominio,
+                            nombreProducto: r.title,
+                            tipoEstimado: vector.type,
+                            url: r.link,
+                            precioTotal: precio,
+                            precioSobre: precioSobre,
+                            cantidadSobres: vector.packQty
+                        });
+                        console.log(`[🎯] CHOLLO DISCOVERY: [${dominio}] ${r.title} — ${precio}€ / ${vector.packQty} = ${precioSobre}€/sobre`);
                     }
                 }
             } catch (e) { }
@@ -170,12 +239,16 @@ async function ejecutarDiscovery(config, apiKey) {
     return oportunidades;
 }
 
+// ============================================================================
+// 6. ORQUESTADOR CORE
+// ============================================================================
 async function run() {
     const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
     let db = JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
     const timestamp = new Date().toISOString();
 
     await actualizarTipoCambio();
+
     const ultimosPrecios = {};
     db.forEach(item => { ultimosPrecios[item.sku] = item.precioCaja; });
 
@@ -190,8 +263,13 @@ async function run() {
 
     const promesasDeTiendas = Object.entries(itemsPorTienda).map(async ([, items]) => {
         for (const item of items) {
+            
+            // [FIX] Verificación robusta de estrategia
             const est = ESTRATEGIAS[item.tienda];
-            if (!est) continue;
+            if (!est) {
+                console.log(`[!] Sin estrategia para tienda "${item.tienda}" — saltando ${item.sku}`);
+                continue; 
+            }
 
             await delay(Math.floor(Math.random() * 2000) + 1000);
 
@@ -226,6 +304,8 @@ async function run() {
                 ev: evCaja, roi: evCaja > 0 ? parseFloat(((evCaja / total - 1) * 100).toFixed(1)) : null,
                 envio: costoEnvio, total, pasaFiltro, link: item.url
             });
+            
+            console.log(`[${pasaFiltro ? '✅' : '⛔'}] ${item.sku}: ${precio}€`);
         }
     });
 
@@ -254,6 +334,8 @@ function imprimirResumen(registros, descubrimientos) {
             const roi = r.roi !== null ? ` | ROI EV: ${r.roi}%` : '';
             console.log(`  ${i + 1}. ${r.nombre} @ ${r.precioCaja}EUR -> ${r.precioSobre}EUR/sobre${roi}`);
         });
+    } else {
+        console.log(`\n🔴 Ninguna caja catalogada cumple el criterio.`);
     }
 
     if (descubrimientos.length > 0) {
