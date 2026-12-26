@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Secrets and local config (CRITICAL)
+.env
+.env.*
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Deployment
+.vercel/
+dist/
